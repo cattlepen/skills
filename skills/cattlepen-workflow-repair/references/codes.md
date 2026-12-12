@@ -76,7 +76,7 @@ When they run:
 | `switch.empty-routes` | E | `a switch declares at least one route` |
 | `dynamic-group.invalid-limit` | E | `limit must be positive` |
 | `dynamic-group.invalid-source` | E | `for_each must name a node and a deliverable it produces` |
-| `dynamic-group.invalid-template` | E | `template must be an agent, inline or human_gate node` (the runner then refuses a `human_gate` template, see section 5) |
+| `dynamic-group.invalid-template` | E | Use an agent or inline template. A human gate can parse but fails bundle validation. |
 | `dynamic-group.template-control` | E | `template must not carry next` |
 | `rework.resume-not-agent` | E | `resume_from must name an agent node, "<n>" is <type>` |
 | `rework.feedback-not-produced` | E | `node "<n>" does not produce "<d>"` |
@@ -138,7 +138,9 @@ its `runtime`) is `yaml.parse`.
 | `switch.field-not-enum` | E | `field "<f>" of "<d>" is not an enum string — a switch requires a closed value set` |
 | `switch.unknown-route-value` | E | `"<v>" is not a value of <d>.<f> (values: <a, b>)` |
 | `switch.unrouted-value` | E | `value "<v>" of <d>.<f> has no route — every value must be routed explicitly` (M) |
-| `dynamic-group.invalid-field` | E | `for_each must select an array of objects` |
+| `dynamic-group.invalid-field` | E | `for_each must select a required array of objects` |
+| `dynamic-group.invalid-template` | E | `a dynamic group runs an agent or inline template` |
+| `rework.span-crosses-map` | E | `move the dynamic group outside rework "<name>"` |
 
 ### Agent and deliverable documents
 

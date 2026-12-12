@@ -4,22 +4,23 @@ The server validates and publishes a workflow by its own rules. The runner (`she
 published workflow again when a run is dispatched, with stricter rules. A workflow that breaks one of
 them publishes with `launchable: true` and empty server diagnostics, and then every run of it is
 refused before the first node starts. The server then deletes that run, so `get_run` answers 404 and
-no tool shows why. Six such workflows (the switch, feedback, side-entry, gate, template and script
+no tool shows why. Five such workflows (the switch, feedback, side-entry, gate and script
 rows) were published with `launchable: true` and then refused by the runner's compiler with the code
 shown; the other rows are read from the runner's source.
+
+For older versions also check the dynamic group rules in `dialect.md`. A runner can still report
+`validate.for-each-field-not-required`, `validate.member-kind-unsupported` or `rework.span-crosses-map`.
+The server now checks these constraints when resolving a new bundle.
 
 ## The rules
 
 | rule | what the runner reports | how to comply |
 |---|---|---|
 | A switch's field is `required: true` | `validate.branch-field-not-required` | mark the enum field required in the deliverable |
-| A `dynamic_group`'s `for_each` field is `required: true` | `validate.for-each-field-not-required` | mark the array field required |
 | A rework's feedback node is inside the rework's span (the nodes reachable from `resume_from` that can reach a switch routing into the rework) | `rework.feedback-outside-span` | take feedback from a node between the head and the switch |
 | A span is entered only through its `resume_from` | `rework.side-entry`, usually with `validate.structure` ("a cycle not explained by rework back-edges") | give a path from outside (an override gate after exhaustion, say) its own nodes instead of routing into the middle of the loop |
 | A rework's `on_exhausted` lies outside its own span | `rework.on-exhausted-in-span` | send exhaustion to a node after the loop (a gate, a `cancel`) |
-| A span contains no `dynamic_group` | `rework.span-crosses-map` | keep a fan-out before the loop's head or after its switch |
 | A human gate produces exactly one deliverable, and it is json | `validate.produces-cardinality`, `validate.gate-artifact-unsupported` | give the gate one `format: json` deliverable |
-| A `dynamic_group` template is an agent or inline node, never a human gate | `validate.member-kind-unsupported` | move the gate after the group |
 | Every consume names a node that produces that deliverable | `validate.consumes-not-produced` | point the consume at the producing node; the editor refuses such a consume (409 `workflow.edit_conflict`), a bundle import accepts it |
 | A rework's feedback deliverable is not also consumed by its head | `validate.feedback-duplicates-input` | drop that consume from the head; the head receives the feedback anyway |
 | Every inline `script` parses as POSIX `sh` | `script.syntax` (checked before the run starts) | run `sh -n` on the script text |

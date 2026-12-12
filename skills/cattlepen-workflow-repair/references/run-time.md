@@ -27,8 +27,16 @@ for good were not seen.
   `branch_routed` (a switch's `value` and the node it went `to`), `rework_triggered` (with the `rework`
   name), `awaiting_answer`, `answer_recorded`, `run_halted`, `run_completed`. From source also
   `node_failed` (reason `<code>: <message>`), `run_declined`, `dispatch_failed`.
-- Node ids in events are the UUIDs in each node's `id`; map them to node names with
-  `get_declaration{kind: "workflows", entry_id: <the task's workflow_id>, version}` of the run's version.
+- Map declared node IDs to names with
+  `get_declaration{kind: "workflows", entry_id: <the task's workflow_id>, version}` for the run's version.
+  Each dynamic member has a separate `node_id`. Read `payload.dynamic_member` for its `group_id`,
+  `iteration`, zero-based `index`, `total` and optional `template_id`. Retries keep the same member ID.
+  Use the exact wait address from `get_run_waits` for questions.
+- In `get_run_events` pass the group UUID as `node_id` for the group and its members, or a member UUID
+  for just that instance. Start a fresh cursor per filter. Group `node_event` rows report
+  `dynamic_group_sized` and `dynamic_group_joined` in `payload.payload.type`. Check the total and join
+  counts by iteration. An empty group joins successfully with zero members. An interrupted group may
+  have no join and older journals may lack all member details.
 - A published workflow pins each agent and deliverable as `{version, id, sha256}`; that `id` is the
   id of the version, not of the library entry, and `get_declaration` answers 404 for it. Read a pinned
   document with `get_doc{sha256: <the pin's sha256>}`, or find its entry id with
