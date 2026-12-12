@@ -80,16 +80,14 @@ and no error diagnostic (`[]` or warnings only), and `shepherd validate` on its 
 | A rework's feedback node must be inside the loop | `feedback.node` must be `resume_from` or a node reached from it before the switch that routes back; never a node upstream of `resume_from` | `rework.feedback-outside-span [workflow reworks.loop] feedback node 'pre' is outside the loop span — it cannot carry feedback` |
 | A loop is entered only through `resume_from` | the loop is the nodes from `resume_from` up to the switch that routes into the rework; no node outside it may route or `next` into a node inside it other than `resume_from` | `validate.structure [workflow nodes] flow has a cycle not explained by rework back-edges` and `rework.side-entry [workflow nodes.sw2.routes.approve] 'sw2' enters span node 'chk' of rework 'loop' from outside the loop body; a span is entered only through its resume_from 'a'` |
 | A human gate produces a JSON deliverable | every `type: human_gate` has `produces` naming deliverables with `format: json` | `validate.gate-artifact-unsupported [workflow nodes.g.produces] human_gate deliverable 'answer' is 'format: markdown'; ...` |
-| A dynamic group's template is not a human gate | `template.type` of every `type: dynamic_group` is `agent` or `inline` | `validate.member-kind-unsupported [workflow nodes.grp.template] template type 'human_gate' is not one of [...]` |
 | An inline script parses as `sh` | save each `run.script` to a file and run `sh -n file`; it must print nothing and exit 0 | `script.syntax [workflow nodes.s.run.script] the script does not parse: sh: -c: line 3: syntax error: unexpected end of file` |
 
-These three were measured on drafts: `validate_workflow` returned `[]` (the same checks a publish runs), and
+These two were measured on drafts: `validate_workflow` returned `[]` (the same checks a publish runs), and
 `shepherd validate` on the draft's export printed the line shown.
 
 | rule | how to test | what the runner prints |
 |---|---|---|
 | A human gate produces exactly one deliverable | every `type: human_gate` has exactly one name in `produces` | `validate.produces-cardinality [workflow nodes.gate.produces] a human_gate produces exactly one deliverable, not 0 ...` |
-| A dynamic group's `for_each` field must be `required: true` | for every `type: dynamic_group`, the array field named by `for_each.field` has `required: true` in its deliverable | `validate.for-each-field-not-required [workflow nodes.grp.for_each.field] for_each field 'items' of 'item_list' is not required; an omitted array publishes as null and a fan-out cannot size null (mark it required: true)` |
 | No YAML anchors or aliases in any document | search every agent and deliverable declaration for `&name` and `*name` used as YAML anchors, and for `<<:` merge keys | `parse.anchor-unsupported [deliverable:pair@1 line 6, column 10] anchor '&s': anchors and aliases are not part of this dialect` |
 
 The runner's compiler also refuses the following, which the server's own checks let through (read from
@@ -100,8 +98,7 @@ both sources, not measured). Test them by hand the same way:
   `workflow.edit_conflict`), but a bundle import accepts it;
 - a rework whose feedback deliverable is also an input the `resume_from` node already consumes
   (`validate.feedback-duplicates-input`);
-- a rework whose `on_exhausted` lies inside its own loop (`rework.on-exhausted-in-span`), or a loop that
-  encloses a dynamic group (`rework.span-crosses-map`);
+- a rework whose `on_exhausted` lies inside its own loop (`rework.on-exhausted-in-span`);
 - in an agent or deliverable document, a merge key `<<:` (`parse.merge-key-unsupported`), a `=` key
   (`parse.value-key-unsupported`), the same key twice in one mapping (`parse.duplicate-key`), or a key
   that YAML reads as a non-string, such as an unquoted `on`, `yes` or `1` (`parse.non-string-key`);
@@ -111,6 +108,12 @@ both sources, not measured). Test them by hand the same way:
   only that the node produces it. Compare every field's name, `type`, `required` and enum values, nested
   fields included, with the block in the `cattlepen-workflow-authoring` skill's `references/dialect.md`,
   "Partners" (`codes.md`, section 5).
+
+### Earlier dynamic groups
+
+A previously published version can still fail with `validate.for-each-field-not-required`,
+`validate.member-kind-unsupported` or `rework.span-crosses-map`. The server now checks the source
+field, template and rework span at publication. See `codes.md` for the server diagnostics.
 
 ### Checks that depend on the runner machine
 

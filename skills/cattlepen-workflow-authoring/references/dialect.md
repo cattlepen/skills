@@ -158,11 +158,12 @@ fan_out:
 
 The template is an agent or inline node with no `next`; it reads its item as `$member`. An agent
 template may declare partners like any agent node; its diagnostics read `nodes.<group>.template.pair`.
-Know the
-limits before using one: later nodes cannot consume the members' results in a published workflow,
-each member works in its own copy of the repository whose edits are discarded after the group, a
-list longer than `limit` halts the run, and any failed member halts it. For one piece of work per item,
-create one task per item instead (`patterns.md`).
+Keep the group outside rework spans. Give the group and template distinct UUIDs when adding them in
+the editor. A list longer than the positive `limit` halts the run before any member starts. An empty
+list proceeds to `next`. Otherwise the group waits for all members and halts if any failed.
+
+Each member works in a separate repository copy. Its edits are discarded after the group and later
+nodes cannot consume its results. For persistent work per item, create separate tasks (`patterns.md`).
 
 ### `end` and `cancel`
 
@@ -203,9 +204,10 @@ reworks:
   into it. Spans of two reworks may not overlap (`rework.overlap`), two reworks may not share a head
   (`rework.shared-head`), each routing switch is downstream of the head
   (`rework.trigger-not-downstream`), and the feedback node is on every path to it
-  (`rework.feedback-not-dominated`). The runner adds: the feedback node is inside the span, the span
-  is entered only through its head, `on_exhausted` is outside the span, the span holds no
-  `dynamic_group`, and the head does not consume the feedback deliverable (`runner-rules.md`).
+  (`rework.feedback-not-dominated`). Publication rejects a `dynamic_group` inside the span
+  (`rework.span-crosses-map`). The runner also requires that feedback comes from inside the span,
+  entry is through the head, `on_exhausted` lies outside and the head does not consume the feedback
+  deliverable (`runner-rules.md`).
 - `max_reworks: 2` means two passes back; the third route into the rework goes to `on_exhausted`.
   `0` sends the first route straight there. A rework without a budget is `rework.missing-budget`.
 - Any other cycle is `graph.cycle`: loops are reworks only.
