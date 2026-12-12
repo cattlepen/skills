@@ -10,9 +10,18 @@ reach it. The runner itself, on its machine, decides whether it can check out th
 
 | Call | What it lists | Use it for |
 | --- | --- | --- |
-| `read_api_operation{operation: "GET /runners", request: {query: {project_id}}}` | Every key you can see (yours, and shared ones), connected or not, each with its runner: `name`, `own`, `shared`, `connection`, `status`, `enabled_harnesses`, `models`, `max_parallel_runs`, `manual_dispatch_only`, `invalid_reasons`, `harnesses`, `limits`. In self-hosted Cattlepen, `project_id` keeps only keys whose owner is a member of the project. | The launch check: is a runner that counts for this project online and able? |
-| `list_runners` | Runners connected right now: `label`, `user_id`, `shared`, `run_ids`, `limits`, `connected_at`; plus `seat_count` and `stale_after_secs`. | A quick look at who is online and what they hold. It shows no harnesses. |
+| `read_api_operation{operation: "GET /runners", request: {query: {project_id}}}` | Every key you can see (yours, and shared ones), connected or not, each with its runner: `name`, `own`, `shared`, `connection`, `status`, `enabled_harnesses`, `models`, `max_parallel_runs`, `manual_dispatch_only`, `invalid_reasons`, `harnesses`, `limits`, `info`, `machine`. In self-hosted Cattlepen, `project_id` keeps only keys whose owner is a member of the project. | The launch check: is a runner that counts for this project online and able? |
+| `list_runners` | Runners connected right now: `label`, `user_id`, `shared`, `run_ids`, `limits`, `connected_at`; plus `seat_count` and `stale_after_secs`. | A quick look at who is online and what they hold. It shows no harnesses, no `info` and no `machine`. |
 | `list_api_keys` | Your own keys: `name`, `prefix`, `created_at`, `last_used_at`, `revoked_at`, and the same runner view as `GET /runners` under `runner` (`null` for a revoked key). | Managing your keys. |
+
+`read_api_operation{operation: "GET /runners", request: {query: {scope: "account"}}}` lists every
+runner key of the account, other members' private keys included; `user_id` names each key's owner,
+and `project_id` is ignored. Only a person on Cattlepen cloud whose `whoami` `permissions` include
+`manage_members` (the account's owner has it) gets it; anyone else, and every caller of a
+self-hosted installation, its admin included, gets 403 `access_denied`. A key listed there with
+`own: false` and `shared: false` takes none of your runs. In self-hosted Cattlepen, an installation
+admin lists every key with `read_api_operation{operation: "GET /self-host/admin/runner-keys",
+request: {}}`, whose items carry `info` and `machine` too.
 
 `read_api_operation{operation: "GET /catalog/models", request: {}}` counts, per harness and
 model, how many visible keys offer it (`runners`) and how many of those are connected (`online`).
@@ -29,6 +38,40 @@ model, how many visible keys offer it (`runners`) and how many of those are conn
 | `offline` | Has connected before, not now. |
 | `never` | The key has never been used by a runner. |
 
+## What a runner says about its machine
+
+Every runner view (`GET /runners`, `runner` in `list_api_keys` and `GET /runner-keys`, the
+runner-settings reads and writes) carries `info` and `machine`; neither changes `status` or where a
+run is placed. Whoever can list a key sees both: a shared key's are every member's, another
+member's private key's only through `scope=account`.
+
+`info` is what the runner said of itself at its last connect, kept while it is offline: `version`,
+`os` (`linux`, `darwin`, `windows`), `arch` (`x86_64`, `arm64`) and `container` (`true` when a
+control group limits its memory or CPU, so its readings are the group's). A member the runner did
+not say is absent; an older runner may give only `version`. `info` is `null` for a key that never
+connected and for a runner that said nothing.
+
+`machine.state` is the first of these that holds:
+
+| `machine.state` | Meaning | Say or do |
+| --- | --- | --- |
+| `not_asked` | The server does not ask this key's runner. Its setting, one for the whole server, asks every runner (the default), only runners on shared keys, or none. | Readings are off on the server for this key; nothing on the runner turns them on. |
+| `declined` | The runner's operator switched the readings off on that machine (`[telemetry] machine = false` in its configuration). | Only that operator can turn them on. |
+| `unsupported` | The runner (the key's last one, if offline) does not advertise `metrics-v1` in `capabilities`: its build predates the readings. | Name `info.version`; readings come only from a runner that advertises `metrics-v1`. |
+| `reported` | `machine.reported` holds the latest reading, younger than the stale window (`stale_after_secs` of `GET /runners`). | Read it. |
+| `stale` | No reading that young: the runner is offline, has not sent its first one, or stopped sending; also a key that never connected. | Say the readings are not current; `connection` and `last_seen_at` tell offline from silent. |
+
+`machine.reported` is `{received_at, sample}`, `received_at` (RFC 3339) being when the server got
+it. In `sample`, a group or a reading the runner could not take is absent, never `0`:
+
+| Reading | Meaning |
+| --- | --- |
+| `memory.capacity_bytes`, `memory.available_bytes` | The memory of the machine, or of the control group that binds the runner; what a new process can take without pushing it into swap. |
+| `memory.pressure` | `normal`, `warning` or `critical`, where the system gives a verdict. |
+| `cpu.count`, `cpu.used_ratio` | The CPUs the runner may use (a fraction under a quota); the share of them in use, 0 to 1, over the runner's last interval. |
+| `workspace.capacity_bytes`, `workspace.free_bytes` | The volume the runner's runs live on. |
+| `pool.executors`, `pool.executors_limit` | The executors the runner's pool is running; the ceiling at which it counts itself full. |
+
 ## When a runner can take a task's run
 
 All of these at once:
@@ -44,8 +87,8 @@ All of these at once:
 - `manual_dispatch_only` is `false`, or the task pins this key (`runner_key_id`);
 - the runner can reach every repository the run uses (checked only by the runner);
 - the runner can run every node where the run puts it (checked only by the runner, which declines the
-  run otherwise): on a Windows runner, no node with a `guard` or a `watch` partner runs its agent on
-  `codex`; and
+  run otherwise): on a Windows runner (`info.os: "windows"`), no node with a `guard` or a `watch`
+  partner runs its agent on `codex`; and
   on a runner whose operator turned on the runner's own guard (`[guard] policy_file` in its
   configuration), which judges every agent node of every run it takes, no agent node runs on
   `cursor-cli` or `opencode`, nor on `codex` when the runner is on Windows. The server does not know
