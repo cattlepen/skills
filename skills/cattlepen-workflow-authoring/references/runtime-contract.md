@@ -141,7 +141,7 @@ prompt also becomes a question to a person.
 ## Partners
 
 An agent node's `pair` (`dialect.md`, "Partners") adds second agents beside the node's own agent, the
-*executor*, inside the same node. This section says what the runner does with an `advise`, a `review`,
+*executor*, inside the same node. This section says what the runner does with an `advise`, an `interview`, a `review`,
 a `guard` and a `watch` partner: what each agent is told, what a partner can do, how work passes
 between them, and what a reader of the run sees. It also says what the runner's own guard, which a
 runner's operator can turn on for every node, does to a node. Which mode to use, and on which model,
@@ -156,15 +156,16 @@ Each prompt has two layers. The author writes the partner's prompt as an agent d
 adds its own text for the mode after it, as it does after the executor's prompt:
 
 - **The partner** receives its agent's prompt, then the runner's text: its role in the mode, the task the
-  executor was given (for an adviser, a reviewer and a watcher, the executor's prompt as written, the
+  executor was given (for an adviser, a respondent, a reviewer and a watcher, the executor's prompt as written, the
   task's title and description, and where the executor's inputs are; for a guard, the task's title and
   description only), what to look at (a plan, a question, the change, the one call to judge, or a
   digest of the work since the watcher last looked), the rules it works by, and the shape of its reply.
-  On a rework iteration the adviser, the reviewer and the watcher are also told that it is one, of how
+  On a rework iteration the adviser, the respondent, the reviewer and the watcher are also told that it is one, of how
   many at most, which switch sent the work back and which input file holds the reason, so they judge
   the work against what the rework asked for (a watcher on `claude-code` reads only inside the working
   directory, below, so it is told where the reason is but cannot open it); the guard is not told.
 - **The executor** receives, after its usual additions, what it may do with an adviser (`advise`, below),
+  or how to question a respondent (`interview`, below),
   in a revise turn the reviewer's findings and how to answer them (`review`, below), with a guard, on
   the first turn of each attempt that runs guarded, what a denied call means (`guard`, below), and with
   a watcher, on the first turn of each attempt, what a note is (`watch`, below). Its first turn is not
@@ -191,7 +192,7 @@ runner tells it what it can do.
   `claude-code` also keeps no session and reads none of the machine's user, project or local Claude
   Code settings, and it reads files only inside the working directory: not the executor's inputs, not
   its temporary directory.
-- **It starts fresh for each call.** Each review, each adviser call, each guard decision and each
+- **It starts fresh for each call.** Each review, each adviser call, each interview batch, each guard decision and each
   watcher wake is a new session that remembers nothing of the earlier ones; what it needs from them is
   in its prompt. The one exception: a reviewer whose reply is not a valid verdict is resumed once, in
   the same session, and asked for the verdict again.
@@ -202,6 +203,39 @@ runner tells it what it can do.
   effort are its declared `runtime`, or the task's partner override, fixed when the run is accepted; a
   resumed run keeps them. A runtime without a model or an effort passes none, so the harness's own
   default applies.
+
+### `interview` requires a respondent
+
+The executor is the interviewer. At least one batch must be answered during the attempt. The
+runner gives both agents the protocol, so write prompts about the questions worth asking and
+the evidence that can settle them. Define what to do with unresolved choices in the workflow.
+
+- The executor ends a turn with `interview.json` in the exchange root. It contains a nonempty
+  `questions` array. Each entry has a unique `id`, a `question` and an optional `recommendation`.
+  Keep IDs distinct across rounds. A question batch and a reply each have a 64 KiB limit.
+  Use a separate turn for an escalation through `questions.json`. Only that escalation spends
+  the budget for owner questions.
+- The respondent reads the batch in a fresh read-only session with the earlier exchanges from this
+  attempt. Its `answers` contain the matching `id`, a `kind` of `evidence`, `proposal` or
+  `needs_owner`, the `answer` and its `basis`. The executor resumes with the reply. A new
+  batch spends another round. Respect `max_rounds` and finish the work after the last answer.
+- The runner writes both files of the declared `transcript`. It preserves the questions,
+  recommendations and original responses for downstream readers. `rounds` counts completed
+  batches. One `needs_owner` answer sets the whole attempt's `outcome` to `needs_owner`,
+  even when the executor omits the point from its own result. Otherwise it is `answered`.
+  The runner collects the record after any review loop. An executor cannot write its own
+  version of the transcript. A reviewer that needs the record belongs on a later node.
+- An omitted interview, a malformed exchange or an extra batch beyond the limit fails the attempt.
+  A review revision can ask another batch within the remaining budget. A permission reply
+  inside the interview can also resume the current round. A continuation to supply missing
+  status, a watcher resume or a follow-up to either of those turns for a permission decision
+  cannot ask. A batch in one of those turns fails the attempt with `interview.late_batch`.
+- After a pause that keeps the executor session, its first turn back gets the completed questions
+  and answers again. Their IDs stay taken and their rounds count towards the original budget.
+  A retry with a fresh executor session starts a new interview with a fresh budget.
+  A restart can replay recorded replies without launching the respondent again for them.
+  To involve the owner, use an explicit escalation or human
+  gate. A proposal remains a proposal until the workflow checks its authority.
 
 ### `advise`: the executor asks
 
@@ -304,8 +338,8 @@ is not a sandbox").
 - **What the guard is given.** Each decision starts a new guard process (read-only and fresh, as above),
   whose input is its agent's prompt (the policy), then the runner's rules for a decision, then the
   request: the task's title and description, the working directory, the executor's temporary
-  directory, the node's output directory (when the node declares an output other than a review's
-  verdict) and its question files (`questions.json` with `escalation`, `partner.json` with `advise`),
+  directory, the node's output directory (when the node declares an output other than a transcript or review verdict) and its question files (`questions.json` with `escalation`, `partner.json` with `advise`,
+  `interview.json` with `interview`),
   the last five calls of the attempt it was asked about (their texts cut at 300 characters), the
   proposed call (its texts cut at 6,000) and, for a command, the files it runs and those they name one
   level down (below). It never sees the executor's prompt or its session, nor a call the rule allowed.
@@ -410,8 +444,8 @@ is not a sandbox").
   secret name; a `Grep`'s `glob` must not be able to match a secret name, and a `Glob`'s pattern must
   not be able to list one. A `Write` or `Edit` is allowed by the rule only when its target is exactly
   one of the files the runner requires of the node: an output's `.json` and its body file,
-  `questions.json` when the node declares `escalation`, `partner.json` when it declares `advise` (never
-  a review's verdict, which the runner writes), and only when no link (on Windows, no junction either)
+  `questions.json` when the node declares `escalation`, `partner.json` with `advise`, `interview.json` with `interview`
+  (never a transcript or review verdict, which the runner writes), and only when no link (on Windows, no junction either)
   is at that path or on its way. The rule only ever allows. Everything else goes to the guard: every
   command, every other write and edit, a `Grep` of a directory, every other tool (the session's own,
   such as its to-do list, included), a read in the temporary directory or outside those places, a read
@@ -691,7 +725,7 @@ alone in a deliverable: its final message is not one.
   `cache_read` and `cache_write` include each partner call, a reviewer's second ask, every guard
   decision and every watcher wake included. Beside them, `usage_by_role` splits the same tokens into
   shares, one per role, harness and model: `role` is `executor` for the node's own agent, the partner's
-  mode for a partner (`advise`, `review`, `guard`, `watch`) and `runner_guard` for the runner's own
+  mode for a partner (`advise`, `interview`, `review`, `guard`, `watch`) and `runner_guard` for the runner's own
   guard; `harness` is the one the tokens ran on, a partner's own; `model` is the one the harness
   reported for them, so a sub-agent on another model is a share of its own, and it is absent when it
   cannot be named. The shares add up to the three counters. A role that spent nothing has no share (a

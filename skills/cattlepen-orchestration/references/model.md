@@ -46,7 +46,7 @@ The server places a pending run only when all of these hold:
    `max_concurrent_runs`).
 3. An online runner key that enables every harness the workflow's agent nodes use (and offers their
    models) has `running` below its `max_parallel_runs`, and is not held back by a spent provider limit.
-   A node's partners (its `pair`: an adviser, a reviewer, a guard or a watcher, each with its own
+   A node's partners (its `pair`: an adviser, a respondent, a reviewer, a guard or a watcher, each with its own
    runtime) count as well: the key must enable each partner's harness and offer its model, and a
    partner's harness out of quota holds the run back like the node's own.
    A key with `manual_dispatch_only` takes only tasks pinned to it.

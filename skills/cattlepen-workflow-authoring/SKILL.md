@@ -1,6 +1,6 @@
 ---
 name: cattlepen-workflow-authoring
-description: "Design, write, validate, publish and prove Cattlepen workflows, agents (with their prompts) and deliverables through the Cattlepen MCP server, so that the workflow actually runs: bundle import or editor operations, the publication plan, the rules only the runner checks, a ready task and a trial run. Use when the user wants a new workflow, wants to change what an existing one does (add a step, an agent, a review, a route, a prompt), wants a second agent inside a step (pair an agent node with an adviser, reviewer, guard or watcher partner), or wants one ported or reviewed. Not for a workflow or run that is refused, stuck or wrong, such as a save or publish refused, a launch_problem, or a run pending, vanished, halted or looping (cattlepen-workflow-repair); not for projects, repositories, tasks and runners (cattlepen-projects); not for queueing, starting and watching runs of several tasks (cattlepen-orchestration)."
+description: "Design, write, validate, publish and prove Cattlepen workflows, agents (with their prompts) and deliverables through the Cattlepen MCP server, so that the workflow actually runs: bundle import or editor operations, the publication plan, the rules only the runner checks, a ready task and a trial run. Use when the user wants a new workflow, wants to change what an existing one does (add a step, an agent, a review, a route, a prompt), wants a second agent inside a step (pair an agent node with an adviser, respondent, reviewer, guard or watcher partner), or wants one ported or reviewed. Not for a workflow or run that is refused, stuck or wrong, such as a save or publish refused, a launch_problem, or a run pending, vanished, halted or looping (cattlepen-workflow-repair); not for projects, repositories, tasks and runners (cattlepen-projects); not for queueing, starting and watching runs of several tasks (cattlepen-orchestration)."
 ---
 
 # Cattlepen workflow authoring
@@ -29,14 +29,16 @@ that no server tool checks, so a published workflow can still be refused or stop
   the node on the runner (`claude-code`, `codex`, ...). Every decision is a required string enum field
   that a switch routes, every value routed. Every loop is a rework: a declared route back to an
   earlier agent node, with a budget of passes and a node to continue at when it is spent.
-- A partner (an agent node's `pair`: an adviser, a reviewer, a guard or a watcher beside the node's
+- A partner (an agent node's `pair`: an adviser, a respondent, a reviewer, a guard or a watcher beside the node's
   own agent) has its own runtime on `claude-code` or `codex`, and its agent is pinned in `agents:`
   like the node's own. A starter partner is a template: fill its section marked
   `FILL IN BEFORE PUBLISHING` with the project's rules before it is published, because a partner is
   worth what its prompt knows. Choose each partner's model with `references/patterns.md`
   ("Partners"): a reviewer at least as strong as the executor, an adviser for what it knows. A guard
   is not a sandbox (`references/patterns.md`, "A guard is not a sandbox"), and nobody answers a
-  partner's question during the run.
+  partner's question automatically. For a required exchange use `pair.interview`. Give the
+  respondent its own evidence and criteria. Pass the runner's transcript to a separate decision
+  step and declare `escalation` there if an owner may need to answer.
 - A run changes only the repository its task names (`repo`). The project's other repositories it may
   read (`readonly_repos`) are reset after every node, so nodes pass state only in deliverables.
 - In editor operations every new node and every new rework carries an `id` that is a fresh UUID.

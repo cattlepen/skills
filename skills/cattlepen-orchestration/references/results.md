@@ -11,8 +11,7 @@ that depends on it.
   markdown proposal as one string; a review gate's `{"decision": "approve", "note": null}`. When work was
   sent back, the same node completes again with a higher `iteration`; the last one on the path to the end
   is the final one.
-- **What a node's partners left open.** An agent node with partners (an adviser, a reviewer, a guard, a
-  watcher inside the node) completes even when its review did not pass or its guard denied part of the
+- **What a node's partners left open.** An agent node with partners can complete even when its review did not pass or its guard denied part of the
   work, and
   its partners' questions were not answered during the run. Before you call the work delivered, read
   what they left: the review's verdict deliverable when the workflow names one (`outcome` `ship` or
@@ -29,6 +28,10 @@ that depends on it.
   decided). A watcher's `note` events are what it told the agent; they need no answer. Put the open findings, the questions and what was left out in front of the person with the
   result: they are decisions the run left to the task's owner. Where the run went from there shows in
   `branch_routed`.
+- **Interview evidence.** For `pair.interview` read the transcript named in the declaration
+  alongside the executor's result. Check the original answers, their basis and any `needs_owner`
+  items against the decisions recorded later. Count the respondent under role `interview`.
+  Only an explicit escalation or gate asks for a human reply.
 - **Tokens.** Each `node_completed` carries the node's tokens, every agent of the node together, and on
   an agent node `usage_by_role` with one share per role (`executor`, a partner's mode, `guard` for a
   guard's decisions and `watch` for a watcher's wakes, and `runner_guard` for the runner's own guard),

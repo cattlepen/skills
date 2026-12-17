@@ -57,12 +57,12 @@ DIALECT_WORDS = {
     "expects", "yields", "version", "sha256", "true", "false", "null",
 }
 
-# Keys of an agent node's `pair` block: the block itself, its four modes, each mode's fields and a
+# Keys of an agent node's `pair` block: the block itself, its modes, each mode's fields and a
 # partner runtime's keys. Outside a workflow that declares `pair` these words are free entry names
 # (several examples have a deliverable `review`); inside one they are keys as well.
 PAIR_WORDS = {
-    "pair", "advise", "review", "guard", "watch", "agent", "runtime", "harness", "model", "effort",
-    "max_calls", "plan", "max_rounds", "verdict", "every", "max_notes",
+    "pair", "advise", "interview", "review", "guard", "watch", "agent", "runtime", "harness", "model", "effort",
+    "max_calls", "plan", "max_rounds", "transcript", "verdict", "every", "max_notes",
 }
 PAIR_KEY = re.compile(r"(?:^|[{,])\s*[\"']?pair[\"']?\s*:")
 BLOCK_SCALAR = re.compile(r":\s*[|>][-+0-9]*\s*(?:#.*)?$")

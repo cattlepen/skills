@@ -49,7 +49,8 @@ agents:
 deliverables:
   report: {version: 1}
   review_verdict: {version: 1}
-outputs: [report, review_verdict]
+  record: {version: 1}
+outputs: [report, review_verdict, record]
 entry: write
 nodes:
   write:
@@ -57,13 +58,18 @@ nodes:
     agent: worker
     runtime: {harness: claude-code, model: claude-sonnet-5-5}
     pair:
+      interview:
+        agent: critic
+        runtime: {harness: codex}
+        max_rounds: 3
+        transcript: record
       review:
         agent: critic
         runtime: {harness: claude-code, model: claude-opus-5-5}
         max_rounds: 2
         verdict: review_verdict
       guard: {agent: critic, runtime: {harness: claude-code}}
-    produces: [report, review_verdict]
+    produces: [report, review_verdict, record]
     next: done
   done:
     type: end
@@ -152,6 +158,10 @@ class BuildBundleTests(unittest.TestCase):
 
     def test_prefix_on_a_paired_workflow_renames_partner_references_and_refuses_a_pair_key_name(self):
         self.write("workflow.yml", PAIRED_WORKFLOW)
+        self.write("deliverables/record/1.yml",
+                   "schema_version: 1\nid: REPLACE_WITH_ENTRY_ID\nname: record\nformat: markdown\n"
+                   "fields:\n  outcome: {type: string, required: true, enum: [answered, needs_owner]}\n"
+                   "  rounds: {type: int, required: true}\n")
         self.write("agents/critic/1/agent.yml", "schema_version: 1\nid: REPLACE_WITH_ENTRY_ID\nname: critic\n")
         self.write("agents/critic/1/prompt.md", "You review the work.\n")
         (self.root / "deliverables/verdict").rename(self.root / "deliverables/review_verdict")
@@ -160,20 +170,25 @@ class BuildBundleTests(unittest.TestCase):
         result = self.run_builder("--prefix", "acme_")
         self.assertEqual(result.returncode, 0, result.stderr)
         workflow = json.loads(result.stdout)["declaration"]
-        self.assertIn("    pair:\n      review:\n        agent: acme_critic\n", workflow)
+        self.assertIn("    pair:\n      interview:\n        agent: acme_critic\n", workflow)
+        self.assertIn("        transcript: acme_record\n      review:\n        agent: acme_critic\n", workflow)
         self.assertIn("        max_rounds: 2\n        verdict: acme_review_verdict\n", workflow)
         self.assertIn("      guard: {agent: acme_critic, runtime: {harness: claude-code}}\n", workflow)
 
-        self.write("workflow.yml", PAIRED_WORKFLOW.replace(
-            "  review_verdict: {version: 1}\n", "  review_verdict: {version: 1}\n  review: {version: 1}\n"))
-        self.write("deliverables/review/1.yml",
-                   "schema_version: 1\nid: REPLACE_WITH_ENTRY_ID\nname: review\nformat: markdown\n")
-        copy = self.base / "copy"
-        result = self.run_builder("--prefix", "acme_", "--validate-copy", str(copy))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
-        self.assertIn("cannot rename 'review'", result.stderr)
-        self.assertFalse(copy.exists())
+        previous = "report"
+        for name in ("review", "interview", "transcript"):
+            with self.subTest(name=name):
+                self.write("workflow.yml", PAIRED_WORKFLOW.replace("report", name))
+                (self.root / "deliverables" / previous).rename(self.root / "deliverables" / name)
+                previous = name
+                self.write(f"deliverables/{name}/1.yml",
+                           f"schema_version: 1\nid: REPLACE_WITH_ENTRY_ID\nname: {name}\nformat: markdown\n")
+                copy = self.base / ("copy_" + name)
+                result = self.run_builder("--prefix", "acme_", "--validate-copy", str(copy))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(f"cannot rename '{name}'", result.stderr)
+                self.assertFalse(copy.exists())
 
     def test_refuses_two_versions_of_one_dependency(self):
         self.write("deliverables/report/2.yml", "schema_version: 1\nid: REPLACE_WITH_ENTRY_ID\nname: report\n")

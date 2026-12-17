@@ -81,9 +81,11 @@ All of these at once:
 - in self-hosted Cattlepen, the key's owner is a member of the task's project (the `project_id`
   filter above applies this);
 - every harness the workflow's agent nodes use is in `enabled_harnesses`, and every model a node
-  pins is in `models[harness]`; a node's partners (its `pair`: an adviser, a reviewer, a guard or a
+  pins is in `models[harness]`; a node's partners (its `pair`: an adviser, a respondent, a reviewer, a guard or a
   watcher, each with its own runtime on `claude-code` or `codex`) count the same way, so the key
   must also enable each partner's harness and offer each model a partner pins;
+- for a workflow with `pair.interview`, the connected runner advertises `pair-interview-v1`.
+  Enabling both harnesses on a key does not add a capability to an older runner.
 - `manual_dispatch_only` is `false`, or the task pins this key (`runner_key_id`);
 - the runner can reach every repository the run uses (checked only by the runner);
 - the runner can run every node where the run puts it (checked only by the runner, which declines the
@@ -121,7 +123,7 @@ only key enabling its harness was offline. Codes, first found wins:
 | `model_missing_on_runner` | The pinned key does not offer the node's model. |
 | `no_runner_supports` | No visible key (without `manual_dispatch_only`) enables the harness or offers the model. |
 
-The last three carry `mode` (`advise`, `review`, `guard`, `watch`) when the runtime at fault is one
+The last three carry `mode` (`advise`, `interview`, `review`, `guard`, `watch`) when the runtime at fault is one
 of the node's partners, and omit it when it is the node's own. `launch_note: {code: "sole_runner"}`
 is not a problem: only one runner offers a model a node or one of its partners pins.
 
