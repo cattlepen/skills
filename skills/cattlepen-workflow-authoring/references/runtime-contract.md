@@ -129,8 +129,9 @@ to `in/` and `out/`:
 No other keys, a non-empty `id` and `question`, at most 64 KiB, and it ends its turn without a status
 line. The run shows a wait; the answer is `{"answers": [{"id": "scope", "answer": "<non-empty text>"}]}`
 and returns to the same session. `max_rounds` counts rounds (stops to ask), not questions. Failures,
-each of which halts the run: an empty list (`agent.malformed_escalation`), a question file from a node
-without `escalation` (`agent.unexpected_escalation`), asking past `max_rounds`
+each of which halts the run, include an empty list or a file the runner cannot read
+(`agent.malformed_escalation`), a question file on a node without `escalation` or a failure to
+check for one there (`agent.unexpected_escalation`), asking past `max_rounds`
 (`agent.escalation_exhausted`), an expired `timeout_s` (`agent.escalation_timeout`). The injected
 text does not say that an empty list is fatal: say so in the prompt of an agent that may ask, and that
 "a question the repository can answer is a lookup, not a question".
@@ -214,7 +215,8 @@ the evidence that can settle them. Define what to do with unresolved choices in 
   `questions` array. Each entry has a unique `id`, a `question` and an optional `recommendation`.
   Keep IDs distinct across rounds. A question batch and a reply each have a 64 KiB limit.
   Use a separate turn for an escalation through `questions.json`. Only that escalation spends
-  the budget for owner questions.
+  the budget for owner questions. When the runner cannot tell whether an owner question
+  accompanies a batch it refuses the request before contacting the respondent.
 - The respondent reads the batch in a fresh read-only session with the earlier exchanges from this
   attempt. Its `answers` contain the matching `id`, a `kind` of `evidence`, `proposal` or
   `needs_owner`, the `answer` and its `basis`. The executor resumes with the reply. A new
@@ -230,8 +232,9 @@ the evidence that can settle them. Define what to do with unresolved choices in 
   inside the interview can also resume the current round. A continuation to supply missing
   status, a watcher resume or a follow-up to either of those turns for a permission decision
   cannot ask. A batch in one of those turns fails the attempt with `interview.late_batch`.
-- After a pause that keeps the executor session, its first turn back gets the completed questions
-  and answers again. Their IDs stay taken and their rounds count towards the original budget.
+- If a pause preserves the executor session, the runner first sends any accepted but unanswered
+  batch to the respondent. The executor gets the completed questions and answers on its first turn
+  back. Each completed round counts once against the original budget. All its IDs stay taken.
   A retry with a fresh executor session starts a new interview with a fresh budget.
   A restart can replay recorded replies without launching the respondent again for them.
   To involve the owner, use an explicit escalation or human

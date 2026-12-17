@@ -49,6 +49,8 @@ The server places a pending run only when all of these hold:
    A node's partners (its `pair`: an adviser, a respondent, a reviewer, a guard or a watcher, each with its own
    runtime) count as well: the key must enable each partner's harness and offer its model, and a
    partner's harness out of quota holds the run back like the node's own.
+   A workflow with `pair.interview` also needs a runner advertising `pair-interview-v1`.
+   Check the capabilities from `list_runners` before counting a runner towards that workload.
    A key with `manual_dispatch_only` takes only tasks pinned to it.
 4. The task has no other run in progress: `start_run` refuses with 409 "task already has a run in
    progress".

@@ -278,12 +278,14 @@ inline node gets one attempt.
 | `carrier.oversize_signal` | "deliverable '<name>' is <n> bytes serialized (> <limit>...); ..." | a value above 64 KiB |
 | `agent.sentinel_missing` | "no SHEPHERD_STATUS: line in the ... result tail or full result after <n> continuation turn(s)" | the agent never ended with its status line; usually it stopped early or asked a question in prose. Not retried |
 | `interview.skipped`, `interview.over_budget` | the executor skipped the first batch or asked past `max_rounds` | identify a required decision and group independent questions in one batch |
-| `interview.batch_invalid`, `interview.ambiguous_request` | the questions are malformed or two channels were used in one turn | use fresh IDs, one batch of up to 64 KiB per turn, separate from `questions.json` |
-| `interview.late_batch` | a continuation for missing status, a watcher resume or a permission follow-up to either wrote `interview.json` | ask in an ordinary interview turn or a review revision with budget left |
+| `interview.batch_invalid` | an unreadable or malformed batch | for a file error check access to the named path, otherwise use fresh IDs and one batch of up to 64 KiB per turn |
+| `interview.ambiguous_request` | a batch alongside an owner question, or an error checking for one | check any access error first, then keep `interview.json` and `questions.json` on separate turns |
+| `interview.late_batch` | a continuation for missing status, a watcher resume or a permission follow-up to either wrote a batch, or the runner could not tell whether it did | check the named file error first, then ask in an ordinary interview turn or a review revision with budget left |
 | `interview.answers_invalid` | the reply is malformed, exceeds 64 KiB or mismatches IDs | let the runner supply the response format and ask for concise answers with a basis |
 | `interview.transcript_oversize` | the generated record exceeds 10 MiB | reduce batch sizes or split the work |
 | `agent.session_failed`, `claude.no_envelope`, `codex.failed` | the harness session failed or crashed | look at the node's `node_event` narration; often the harness on the runner. A partner fails with these too ("the advise partner's session failed (<subtype>) before it replied" for an adviser): its notes carry `payload.partner`, and the failure's detail names its session as `partner_session_id` |
-| `agent.unexpected_escalation` | "the agent wrote questions.json but node '<node>' declares no escalation block; add `escalation:` to let it ask" | allow escalation, or tell the agent not to ask |
+| `agent.unexpected_escalation` | "the agent wrote questions.json but node '<node>' declares no escalation block; add `escalation:` to let it ask" | if the message says the runner could not tell whether the agent wrote the file, check file access first. Otherwise allow escalation or ask the agent to finish without owner input |
+| `agent.malformed_escalation` | the owner question file is invalid or could not be read | check the named file error before changing the prompt. Confirm that the file contains a nonempty list of valid questions |
 | `command.not_found` | "executable not found: '<argv0>'" | an inline command missing on the runner |
 | `profile.missing`, `profile.unknown` | ".shepherd/profiles.yml not found in the checked-out tree" / "profile '<name>' is not defined in .shepherd/profiles.yml; has: ..." | define the profile in the repository |
 | `signal.timeout` | "no signal on topic '<topic>' within <n>s" | a gate's `timeout_s` passed |
