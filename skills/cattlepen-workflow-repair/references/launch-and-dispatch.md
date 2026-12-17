@@ -142,8 +142,10 @@ connected runner's `capabilities` in `list_runners`. The run needs `pair-intervi
 runner may report `runner_invalid` with `reasons[].kind: "runner_too_old"`. Read the accompanying
 text to distinguish missing interview support from missing execution profile support. An unpinned
 run can show `no_matching_runner` even if its models are listed. That reason alone cannot tell you
-which requirement is missing. A runner lacking this capability can take older workflows. It is
-eligible for interviews once an updated runner connects with the capability.
+which requirement is missing. The named runtime can belong to the executor or a partner.
+Check that a single eligible runner supports the entire run. An offline key in the starter's
+own pool that can take the full profile can also lead to `awaiting_own_runner`. A runner lacking
+interview support can still take earlier workflows that do not use interviews.
 
 Proof: call `get_run` again until `status` is `active`; `get_run_events` (in small pages, `limit: 20`; see
 `run-time.md`, "Reading a run") then shows `run_dispatched`

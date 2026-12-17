@@ -40,6 +40,11 @@ already in the library. Always pass one that names your workflow: the example na
 `change`, `review`) are generic, and the library is shared by the whole account. Then follow "Path A" in `../references/mcp-tools.md`: preview, import, and
 publish through the publication plan.
 
+When a workflow uses any `pair` mode, `--prefix` protects the keys of every partner mode.
+For example, a deliverable named `transcript` or an agent named `interview` would be ambiguous.
+Use a specific name such as `design_record` or `research_interviewer` before applying the prefix.
+Without `--prefix`, these names stay unchanged.
+
 Adapt before use: the runtimes (read the harness and model catalogs first), the prompts, and in
 `code_change` the check command and the push and pull-request steps. The examples work in the run's
 own repository; a workflow that reads another repository of the project takes its path from

@@ -29,8 +29,16 @@ that depends on it.
   result: they are decisions the run left to the task's owner. Where the run went from there shows in
   `branch_routed`.
 - **Interview evidence.** For `pair.interview` read the transcript named in the declaration
-  alongside the executor's result. Check the original answers, their basis and any `needs_owner`
-  items against the decisions recorded later. Count the respondent under role `interview`.
+  alongside the executor's result. In `node_completed`, find the entry with that name in
+  `payload.deliverables` for the relevant node, iteration and attempt. Its `value` is Markdown.
+  Read the runner's `Outcome` and `Rounds` lines above the first round. Quoted model text
+  can contain similar words. If the event has a `$truncated` marker with `$sha256`, use
+  `describe_api_operation` and `read_api_operation` for `GET /runs/{id}/deliverables/{sha256}`
+  with the run ID and that digest. Decode `body_base64` to read the full UTF-8 text. A marker
+  without the text is inconclusive, including `$unavailable` or `$truncated` without a digest.
+  Inside the workflow a downstream node can read the structured `outcome` and `rounds`.
+  Check the original answers, their basis and any `needs_owner` items against the decisions
+  recorded later. Count the respondent under role `interview`.
   Only an explicit escalation or gate asks for a human reply.
 - **Tokens.** Each `node_completed` carries the node's tokens, every agent of the node together, and on
   an agent node `usage_by_role` with one share per role (`executor`, a partner's mode, `guard` for a

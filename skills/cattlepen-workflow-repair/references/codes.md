@@ -90,11 +90,11 @@ server diagnostics".
 
 | code | sev | path | message |
 |---|---|---|---|
-| `pair.missing-transcript` | E | `<node>.pair.interview` | Declare a nonempty `transcript` name. |
-| `pair.transcript-not-produced` | E | `<node>.pair.interview.transcript` | Add the transcript to this node’s `produces`. |
-| `pair.transcript-conflict` | E | `<node>.pair.interview.transcript` | Use distinct names for the interview transcript and review verdict. |
-| `pair.mode-conflict` | E | `<node>.pair.interview` | Choose either `advise` or `interview` on a node. |
-| `pair.transcript-shape` | E | `<node>.pair.interview.transcript` | Use the Markdown transcript with only `outcome` and `rounds` and no required sections. |
+| `pair.missing-transcript` | E | `<node>.pair.interview` | ``the `interview` partner declares no `transcript` `` |
+| `pair.transcript-not-produced` | E | `<node>.pair.interview.transcript` | ``the interview transcript "<name>" is not among the node's `produces` `` |
+| `pair.transcript-conflict` | E | `<node>.pair.interview.transcript` | `the interview transcript "<name>" is also the review partner's verdict; the runner writes the transcript, so it is no other output's` |
+| `pair.mode-conflict` | E | `<node>.pair.interview` | ``a node takes an `interview` partner or an `advise` partner, not both: each directs who answers the executor's questions and when it goes on`` |
+| `pair.transcript-shape` | E | `<node>.pair.interview.transcript` | `the interview transcript "<name>" <defect>; a transcript is format: markdown with no sections and exactly the required fields outcome (string, enum [answered, needs_owner]) and rounds (int)` |
 | `pair.unknown-mode` | E | `<node>.pair.<key>` | ``unknown partner mode "<key>" (expected `advise`, `review`, `guard`, `watch` or `interview`)`` |
 | `pair.unknown-field` | E | `<node>.pair.<mode>.<field>` | ``a `<mode>` partner takes no field "<field>"`` |
 | `pair.missing-bound` | E | `<node>.pair.<mode>` (absent), `<node>.pair.<mode>.<field>` (0) | ``the `<mode>` partner declares no `<field>` `` / ``the `<mode>` partner's `<field>` is 0; a bound starts at 1`` |
@@ -416,10 +416,10 @@ them as a block), and a new workflow version that pins it.
 | code | message (template) |
 |---|---|
 | `interview.skipped` | the executor finished without an answered batch |
-| `interview.batch_invalid` | invalid question file, e.g. duplicate ID or a batch over 64 KiB |
-| `interview.ambiguous_request` | both `interview.json` and `questions.json` in one turn |
+| `interview.batch_invalid` | unreadable or invalid question file, e.g. a duplicate ID or a batch over 64 KiB |
+| `interview.ambiguous_request` | a batch alongside `questions.json`, or an error checking whether that file exists |
 | `interview.over_budget` | a batch beyond `max_rounds` |
-| `interview.late_batch` | a continuation, a watcher resume or a permission follow-up to either tried to ask the respondent |
+| `interview.late_batch` | a turn that cannot ask wrote a batch, or the runner could not establish whether it did |
 | `interview.answers_invalid` | malformed or oversized reply, or answers do not cover the question IDs exactly once |
 | `interview.transcript_oversize` | the full record exceeds the 10 MiB Markdown body limit |
 | `node.exhausted` | the last attempt's message; the underlying code is `detail.last.code` |
@@ -428,7 +428,7 @@ them as a block), and a new workflow version that pins it.
 | `carrier.oversize_signal` | `deliverable '<d>' is <n> bytes serialized (> <limit>...); ...` |
 | `agent.sentinel_missing` | `no SHEPHERD_STATUS: line in the ... result tail or full result after <n> continuation turn(s)` |
 | `agent.session_failed` | `<harness> failed (<subtype>) before emitting SHEPHERD_STATUS:` |
-| `agent.unexpected_escalation` | `` the agent wrote questions.json but node '<node>' declares no escalation block; add `escalation:` to let it ask `` |
+| `agent.unexpected_escalation` | `` the agent wrote questions.json but node '<node>' declares no escalation block; add `escalation:` to let it ask `` or `the runner could not tell whether the agent wrote questions.json on node '<node>', which declares no escalation block (<error>)` |
 | `agent.malformed_escalation` | `the escalation carrier questions.json <problem>` |
 | `agent.escalation_exhausted` | `the agent asked in round <n> but node '<node>' declares max_rounds: <m>` |
 | `agent.escalation_timeout` | `no escalation answer on topic '<topic>' within <n>s` |
