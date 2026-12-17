@@ -45,13 +45,19 @@ for good were not seen.
 ### A node with partners
 
 An agent node may carry partners (`pair` in the declaration) that work inside the node beside its own
-agent, the executor: an adviser it can ask, a reviewer that can send the work back, a guard that judges
+agent, the executor: an adviser it can ask, a respondent it must interview, a reviewer that can send the work back, a guard that judges
 each of its tool calls before it runs, a watcher that leaves it notes while it works. They never appear
 as nodes or waits of their own; what they did is in the node's events (read from the runner's source,
 not seen on a run):
 
 - Every `node_event` from a partner's own session carries `payload.partner`, the partner's mode, beside
   its `kind`.
+- `interview_questions` and `interview_answers` correspond to a batch and its reply.
+  Both carry `partner: interview` and the one-based `round`. The interviewer is the executor.
+  The respondent is its partner. Identify the speaker from `kind`. The question event
+  counts `questions`. The answer event counts `answers` and how many `needs_owner`.
+  Messages can be clipped. Read `pair.interview.transcript` for the name of the full record.
+  `needs_owner` is a flag. Check the later steps for a real wait before sending an answer.
 - `kind: "ask"` is the executor's question to its adviser (the message is the question). `kind: "advice"`
   is the adviser's answer: its first line, then `questions:` and the questions it left for a person;
   `call` is `plan` for the plan check or the question's number, and `questions` how many it asked.
@@ -104,11 +110,12 @@ not seen on a run):
   it did with it.
 - Nobody is asked a partner's question during the run, and no wait appears for one: an adviser's
   questions are in its `advice` notes, a reviewer's in the verdict. They are decisions the run left to
-  the task's owner.
+  the task's owner. An interview response can also flag an owner choice. A later agent
+  can resolve it against a source or ask the owner through `escalation`.
 - `node_completed` also splits the node's tokens by role in `usage_by_role` (`executor`, the partner's
-  mode: `advise`, `review`, `guard`, `watch`, or `runner_guard`), beside the totals, which count every
+  mode: `advise`, `interview`, `review`, `guard`, `watch`, or `runner_guard`), beside the totals, which count every
   partner call, every guard decision and every watcher wake.
-- An adviser's or a reviewer's session fails or parks the node with its own harness's codes, as the
+- An adviser's, respondent's or reviewer's session fails or parks the node with its own harness's codes, as the
   executor's does (sections 9 and 10). A watcher never fails the node: a wake that fails leaves no
   note; only its last look at the end of the work can park the node, as an adviser's session can.
 
@@ -122,7 +129,7 @@ on a harness its guard cannot sit on (`launch-and-dispatch.md`, section 7, step 
 takes up again after the guard was turned on, when the next node is on such a harness: that node fails
 at once with `agent.runtime_unsupported`, before any agent starts, naming the harness and the guard. A
 node on such a harness that was in the middle of an attempt replays its recorded turns and fails with
-the same code at its first executor turn that runs live, with no executor started; an adviser's or a
+the same code at its first executor turn that runs live, with no executor started; an adviser's, respondent's or a
 reviewer's step that comes first still runs, and a review loop that ends with no live executor turn
 completes the node.
 
@@ -237,7 +244,7 @@ themselves. `claude.login_required` and `codex.login_required` mean the harness 
 login; they retry every 300 s and only the runner's operator can fix them (for codex the message names the
 `codex login --device-auth` command to run on the runner machine). A node parked longer than 48 hours in
 total fails with `node.park_exhausted`. The proof is `parked_reason` gone from `get_run`. A node's
-adviser or reviewer parks it the same way, with the codes of the partner's own harness, which may differ
+adviser, respondent or reviewer parks it the same way, with the codes of the partner's own harness, which may differ
 from the executor's: compare the code with the run's `exec_profile`, which lists each node's partners
 under `pair`. So can a watcher's last look at the end of the work, with the codes of its harness; its
 wakes during the work never park it. So can a guard, whenever its launch meets an error that parks a
@@ -270,6 +277,11 @@ inline node gets one attempt.
 | `carrier.invalid_payload` | "output '<name>' (<name>.json) is not parseable" / "output '<name>' is not an object" | invalid JSON |
 | `carrier.oversize_signal` | "deliverable '<name>' is <n> bytes serialized (> <limit>...); ..." | a value above 64 KiB |
 | `agent.sentinel_missing` | "no SHEPHERD_STATUS: line in the ... result tail or full result after <n> continuation turn(s)" | the agent never ended with its status line; usually it stopped early or asked a question in prose. Not retried |
+| `interview.skipped`, `interview.over_budget` | the executor skipped the first batch or asked past `max_rounds` | identify a required decision and group independent questions in one batch |
+| `interview.batch_invalid`, `interview.ambiguous_request` | the questions are malformed or two channels were used in one turn | use fresh IDs, one batch of up to 64 KiB per turn, separate from `questions.json` |
+| `interview.late_batch` | a continuation for missing status, a watcher resume or a permission follow-up to either wrote `interview.json` | ask in an ordinary interview turn or a review revision with budget left |
+| `interview.answers_invalid` | the reply is malformed, exceeds 64 KiB or mismatches IDs | let the runner supply the response format and ask for concise answers with a basis |
+| `interview.transcript_oversize` | the generated record exceeds 10 MiB | reduce batch sizes or split the work |
 | `agent.session_failed`, `claude.no_envelope`, `codex.failed` | the harness session failed or crashed | look at the node's `node_event` narration; often the harness on the runner. A partner fails with these too ("the advise partner's session failed (<subtype>) before it replied" for an adviser): its notes carry `payload.partner`, and the failure's detail names its session as `partner_session_id` |
 | `agent.unexpected_escalation` | "the agent wrote questions.json but node '<node>' declares no escalation block; add `escalation:` to let it ask" | allow escalation, or tell the agent not to ask |
 | `command.not_found` | "executable not found: '<argv0>'" | an inline command missing on the runner |

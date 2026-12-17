@@ -216,7 +216,7 @@ reworks:
 
 An agent node, top-level or a dynamic group's agent template, may name second agents that work beside
 its own agent (the *executor*) inside the same node: one partner per mode, in an optional `pair` map
-keyed by the mode. The modes are `advise`, `review`, `guard` and `watch`; being map keys, a second
+keyed by the mode. The modes are `advise`, `interview`, `review`, `guard` and `watch`; being map keys, a second
 partner in one mode cannot be written. Which mode to use, and on which model, is in `patterns.md`
 ("Partners"); what each partner does at run time is in `runtime-contract.md`.
 
@@ -279,6 +279,8 @@ nodes:
 | every mode | `runtime` | yes | the partner's own `{harness, model, effort}`, under the rules of a node's runtime and judged against the partner's own harness |
 | `advise` | `max_calls` | yes | how many questions the executor may ask the partner in one attempt |
 | `advise` | `plan` | no (default `false`) | the executor's first turn produces a plan, and the partner comments on it before any change |
+| `interview` | `max_rounds` | yes | maximum number of question batches per attempt, at least one |
+| `interview` | `transcript` | yes | name of the runner-written Markdown record in this node's `produces` |
 | `review` | `max_rounds` | yes | how many times the partner may send the work back in one attempt; running out of rounds never fails the node |
 | `review` | `verdict` | no | the name of a deliverable in the node's own `produces`, which receives the loop's final verdict |
 | `guard` | none | | takes no other field; its decision deadline and the list of secret names whose reads always reach it are settings of the runner, not of the workflow (`runtime-contract.md`, "Partners") |
@@ -290,7 +292,7 @@ nodes:
   `pair.missing-bound`; a negative or non-integer value is `yaml.parse`.
 - **Harnesses.** A partner runs on `claude-code` or `codex` (`pair.harness-unsupported` at
   `<node>.pair.<mode>.runtime.harness`). `guard` and `watch` sit only on an executor whose own harness
-  is one of those two (`pair.harness-unsupported` at `<node>.pair.<mode>`); `advise` and `review` sit
+  is one of those two (`pair.harness-unsupported` at `<node>.pair.<mode>`); `advise`, `interview` and `review` sit
   on an executor of any harness. A partner's model is optional on both partner harnesses; without one
   the harness's own default applies. An executor and its partner may share a harness and a model;
   for `review` that draws the warning `pair.same-model`, because a reviewer no stronger than the
@@ -361,6 +363,45 @@ Diagnostics are reported at `nodes.<name>.pair...`, or `nodes.<group>.template.p
 template. A runtime whose harness is missing or unknown draws only its `agent.*` code, never
 `pair.harness-unsupported` as well; that also holds for the executor of a `guard` or `watch`. Nor does
 a reviewer on the executor's own unknown harness draw `pair.same-model`.
+
+### A required interview
+
+Pin both agents and both deliverables. In this example the executor writes `design` and the
+runner writes `record`. Declare one `interview` per agent node or agent template. It can coexist
+with `review`, `guard` and `watch` under their usual restrictions. Choose either `advise` or
+`interview` for the node.
+
+```yaml
+# A fragment of nodes
+interview_design:
+  type: agent
+  agent: interviewer
+  runtime: {harness: claude-code}
+  pair:
+    interview:
+      agent: respondent
+      runtime: {harness: codex}
+      max_rounds: 3
+      transcript: record
+  produces: [design, record]
+  next: assess
+```
+
+The `record` deliverable uses Markdown with no `sections` and exactly two required
+fields. Add the normal identity and version fields to this fragment.
+
+```yaml
+format: markdown
+fields:
+  outcome: {type: string, required: true, enum: [answered, needs_owner]}
+  rounds: {type: int, required: true}
+```
+
+The transcript must be a distinct member of `produces`. Its name must differ from the review
+verdict. A later agent can consume both `design: interview_design` and `record: interview_design`.
+A switch can route on `outcome`. A `needs_owner` flag is data until the workflow asks a person.
+A failed or skipped interview cannot produce a successful partial record. The runner must
+advertise `pair-interview-v1`. Workflows without this mode need no such capability.
 
 ## The agent document
 
@@ -449,9 +490,14 @@ which is `claude-code` or `codex` ([Partners](#partners)).
 | `agent.no-harness` | add `runtime: {harness: ...}`; at `<node>.pair.<mode>.runtime.harness`, to that partner |
 | `agent.unknown-harness`, `agent.unknown-effort`, `agent.invalid-model`, `agent.effort-without-harness` at a `pair` path | fix that partner's `runtime` against its own harness's scale (Runtimes) |
 | `link.unknown-agent` at `<node>.pair.<mode>.agent` | pin the partner's agent in `agents:`, or give the partner an `agent` |
-| `pair.unknown-mode` | a key of `pair` that is not `advise`, `review`, `guard` or `watch`: fix the spelling |
+| `pair.missing-transcript` | Declare a nonempty `transcript` name. |
+| `pair.transcript-not-produced` | Add the transcript to this node’s `produces`. |
+| `pair.transcript-conflict` | Use distinct names for the interview transcript and review verdict. |
+| `pair.mode-conflict` | Choose either `advise` or `interview` on a node. |
+| `pair.transcript-shape` | Use the Markdown transcript with only `outcome` and `rounds` and no required sections. |
+| `pair.unknown-mode` | a key of `pair` that is not `advise`, `interview`, `review`, `guard` or `watch`: fix the spelling |
 | `pair.unknown-field` | a field the mode does not take (for example `max_calls` under `review`): move it to its mode or delete it |
-| `pair.missing-bound` | add the mode's bound, at least 1: `max_calls` (advise), `max_rounds` (review), `every` and `max_notes` (watch) |
+| `pair.missing-bound` | add the mode's bound, at least 1: `max_calls` (advise), `max_rounds` (interview or review), `every` and `max_notes` (watch) |
 | `pair.harness-unsupported` | at `...runtime.harness`: put the partner on `claude-code` or `codex`; at `<node>.pair.<mode>`: a `guard` or `watch` needs the node itself on one of those two |
 | `pair.verdict-not-produced` | add the `verdict` deliverable to the node's `produces`, or name one it produces |
 | `pair.same-model` | warning: the reviewer runs on the executor's harness and model; give it a model at least as strong as the executor's and a different one (`patterns.md`) |

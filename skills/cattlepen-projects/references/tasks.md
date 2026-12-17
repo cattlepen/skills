@@ -92,7 +92,7 @@ with a binding for a local repository.
 
 ## Runtime overrides
 
-A task can run an agent node, or one of the node's partners (its `pair`: an adviser, a reviewer, a
+A task can run an agent node, or one of the node's partners (its `pair`: an adviser, a respondent, a reviewer, a
 guard or a watcher), on another runtime than the workflow declares, without a new version. Neither
 `create_task` nor `update_task` offers it; the same `PATCH /tasks/{id}` through
 `mutate_api_operation` writes two fields of their own:

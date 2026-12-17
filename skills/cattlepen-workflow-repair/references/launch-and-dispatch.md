@@ -39,7 +39,7 @@ is configured", carrying the same object as `problem`.
 
 **A problem that names a `mode`** is about a partner of the node (`node_name`, `node_id`), not about the
 node's own runtime: `no_runner_supports`, `harness_disabled_on_runner` and `model_missing_on_runner` carry
-`mode` (`advise`, `review`, `guard` or `watch`) when the partner's runtime is at fault, and so does the
+`mode` (`advise`, `interview`, `review`, `guard` or `watch`) when the partner's runtime is at fault, and so does the
 diagnostic path of a `version_not_launchable` (`nodes.<name>.pair.<mode>.runtime...`, or
 `nodes.<name>.pair.<mode>` for `pair.harness-unsupported`). `model_required` is never a partner's. Two
 fixes:
@@ -136,6 +136,14 @@ then an object with a `code`. Codes and their fields are in `codes.md`, section 
 | `project_full` | the project's concurrent-run cap; wait, or raise it |
 | `project_access_revoked` | the person who started the run is no longer a project member |
 | `awaiting_source_runner` | a resumed run waits for the runner that holds the original run |
+
+**A runner that can take both models can still be too old for an interview.** Inspect the
+connected runner's `capabilities` in `list_runners`. The run needs `pair-interview-v1`. A pinned
+runner may report `runner_invalid` with `reasons[].kind: "runner_too_old"`. Read the accompanying
+text to distinguish missing interview support from missing execution profile support. An unpinned
+run can show `no_matching_runner` even if its models are listed. That reason alone cannot tell you
+which requirement is missing. A runner lacking this capability can take older workflows. It is
+eligible for interviews once an updated runner connects with the capability.
 
 Proof: call `get_run` again until `status` is `active`; `get_run_events` (in small pages, `limit: 20`; see
 `run-time.md`, "Reading a run") then shows `run_dispatched`

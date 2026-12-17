@@ -90,7 +90,12 @@ server diagnostics".
 
 | code | sev | path | message |
 |---|---|---|---|
-| `pair.unknown-mode` | E | `<node>.pair.<key>` | ``unknown partner mode "<key>" (expected `advise`, `review`, `guard` or `watch`)`` |
+| `pair.missing-transcript` | E | `<node>.pair.interview` | Declare a nonempty `transcript` name. |
+| `pair.transcript-not-produced` | E | `<node>.pair.interview.transcript` | Add the transcript to this node’s `produces`. |
+| `pair.transcript-conflict` | E | `<node>.pair.interview.transcript` | Use distinct names for the interview transcript and review verdict. |
+| `pair.mode-conflict` | E | `<node>.pair.interview` | Choose either `advise` or `interview` on a node. |
+| `pair.transcript-shape` | E | `<node>.pair.interview.transcript` | Use the Markdown transcript with only `outcome` and `rounds` and no required sections. |
+| `pair.unknown-mode` | E | `<node>.pair.<key>` | ``unknown partner mode "<key>" (expected `advise`, `review`, `guard`, `watch` or `interview`)`` |
 | `pair.unknown-field` | E | `<node>.pair.<mode>.<field>` | ``a `<mode>` partner takes no field "<field>"`` |
 | `pair.missing-bound` | E | `<node>.pair.<mode>` (absent), `<node>.pair.<mode>.<field>` (0) | ``the `<mode>` partner declares no `<field>` `` / ``the `<mode>` partner's `<field>` is 0; a bound starts at 1`` |
 | `pair.harness-unsupported` | E | `<node>.pair.<mode>.runtime.harness` | ``the `<mode>` partner runs on <harness>; a partner runs on claude-code or codex`` |
@@ -190,7 +195,7 @@ the runner refuses all read `launchable: true` (M).
 It is computed over runner keys whether or not their runner is connected, and over the keys of whoever is
 looking (for a queued task, of whoever queued it). `null` does not mean a runner is online. The runtimes are
 checked node by node in document order, each node's own runtime first and then its partners' in byte order
-of the mode name (`advise`, `guard`, `review`, `watch`), each after the task's overrides. `mode` is present
+of the mode name (`advise`, `guard`, `interview`, `review`, `watch`), each after the task's overrides. `mode` is present
 when the runtime at fault is a partner's, and absent when it is the node's own. `launch_note:
 {code: "sole_runner"}` is raised for a partner's model as for a node's.
 
@@ -391,7 +396,13 @@ The runner's compiler refuses a `guard` or a `watch` on an executor on `cursor-c
 (`validate.pair-mode-unsupported` at `nodes.<node>.pair.<mode>`), which the server refuses first as
 `pair.harness-unsupported`; it runs both beside `claude-code` and `codex`.
 
-One partner code is the runner's alone: `validate.pair-verdict-unusable` at
+For `validate.pair-mode-conflict` at `nodes.<node>.pair.interview` choose one of `advise` and
+`interview`. For `validate.pair-transcript-unusable` at `nodes.<node>.pair.interview.transcript`
+check `produces` and the pinned definition. Use Markdown without `sections`, a required `int`
+field `rounds` and a required `string` field `outcome` with `enum: [answered, needs_owner]`.
+Remove all other fields. Pin the corrected version in the workflow.
+
+The runner also checks `validate.pair-verdict-unusable` at
 `nodes.<node>.pair.review.verdict`, ``the runner writes the review loop's verdict into deliverable
 '<d>': the node must produce it, and it must be a JSON deliverable whose fields are exactly these (its
 name and id are yours): fields: {...}``. The server checks only that the node produces the
@@ -404,6 +415,13 @@ them as a block), and a new workflow version that pins it.
 
 | code | message (template) |
 |---|---|
+| `interview.skipped` | the executor finished without an answered batch |
+| `interview.batch_invalid` | invalid question file, e.g. duplicate ID or a batch over 64 KiB |
+| `interview.ambiguous_request` | both `interview.json` and `questions.json` in one turn |
+| `interview.over_budget` | a batch beyond `max_rounds` |
+| `interview.late_batch` | a continuation, a watcher resume or a permission follow-up to either tried to ask the respondent |
+| `interview.answers_invalid` | malformed or oversized reply, or answers do not cover the question IDs exactly once |
+| `interview.transcript_oversize` | the full record exceeds the 10 MiB Markdown body limit |
 | `node.exhausted` | the last attempt's message; the underlying code is `detail.last.code` |
 | `carrier.missing_output` | `declared output '<d>' has no <d>.json in out/`; `markdown output '<d>' has no <d>.md body` |
 | `carrier.invalid_payload` | `output '<d>' does not match its schema: <n> error(s): <d>.<field>: ...`; `output '<d>' lacks section '<heading>' (outline position <n>)`; `output '<d>' (<d>.json) is not parseable`; `output '<d>' is not an object`; `html output '<d>' has fields; its <d>.json must be {}` |
@@ -431,7 +449,7 @@ them as a block), and a new workflow version that pins it.
 Outside this pattern: `plan-directed halt` (a `cancel` node was reached, M) and
 `switch '<node>': value '<v>' of '<field>' has no route and no default`.
 
-**A partner's failures.** An adviser or a reviewer runs as a session of its own harness and fails with
+**A partner's failures.** An adviser, respondent or reviewer runs as a session of its own harness and fails with
 that harness's codes (`claude.*`, `codex.*`), under the rule an executor's session follows: what parks an
 executor parks the node (below); what can never succeed (a missing CLI, say) fails it at once, with no
 further attempt; anything else spends one of the node's attempts, and the next attempt
@@ -534,7 +552,7 @@ meets what parks a session, the node parks (below).
 `claude.budget`, `codex.budget` (provider usage limits, with `limit_wait`), `codex.rate_limited`,
 `opencode.rate_limited` (short rate limits), `claude.login_required`, `codex.login_required`,
 `cursor_cli.login`, `opencode.auth` (the harness on the runner needs a login; retried every 300 s). Other park
-codes exist. An adviser's or a reviewer's session parks the node with the same codes, for its own
+codes exist. An adviser's, respondent's or reviewer's session parks the node with the same codes, for its own
 harness; when the node resumes, the executor's session continues and the partner runs again. A
 watcher's last look at the end of the turn parks the node the same way, with the codes of the watcher's
 harness; its wakes during the turn never park it. A guard's launch parks it the same way, with the codes

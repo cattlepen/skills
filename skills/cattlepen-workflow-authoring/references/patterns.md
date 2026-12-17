@@ -128,11 +128,24 @@ tail (push, release) added without ever running it fails where it costs most.
 ## Partners: a second agent inside a node
 
 A partner (`dialect.md`, "Partners") is a second agent with its own prompt and its own runtime, working
-beside a node's agent, the executor, inside that node: an adviser the executor consults (`advise`), a
-reviewer that can send the work back (`review`), a guard that judges the executor's actions (`guard`),
+beside a node's agent, the executor, inside that node: an adviser the executor consults (`advise`),
+a respondent it must question (`interview`), a reviewer that can send the work back (`review`), a guard that judges the executor's actions (`guard`),
 or a watcher that leaves it notes (`watch`). Each one costs calls and time, so add one for a job the
 executor cannot do alone, and choose its model with the points below. The figures were measured on
 small tasks; read them as the direction of an effect, not as a benchmark.
+
+**Choose whether the exchange is required.** Use `advise` for a consultation the executor
+may skip. Use `interview` when a reviewer will need the respondent's own answers. Give the
+respondent a role, evidence to check and a boundary for choices that need the owner. Ask the
+executor to look up facts first, batch independent questions, challenge assumptions and follow up
+on answers that change later questions. Reserve a round for a counterexample. An interview can
+test a design without anyone editing code.
+
+**Separate answering from deciding.** Send the source, the executor's result and the interview
+transcript to a new agent. Ask it to check every consequential claim against the original evidence.
+If a person must choose, let that agent use `escalation` and feed the answer into a revised design.
+The respondent may disagree with the executor's recommendation. An `answered` transcript means
+the exchange is complete and contains no owner flag. The decision to proceed belongs to the workflow.
 
 **A partner is worth what its prompt knows.** A partner changes the outcome when its prompt holds what
 the executor cannot read: the team's conventions, its policies, facts about the environment. With one

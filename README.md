@@ -13,12 +13,10 @@ by both.
 | `cattlepen-workflow-repair` | find the real cause of a refused save or publish, a `launch_problem`, a run that stays pending, vanished, halted, loops or delivered the wrong result, fix it and prove the fix |
 | `cattlepen-orchestration` | carry several tasks through their runs: plan the order, write task text a pipeline can run alone, queue or start, watch, answer waits, retry or cancel, confirm each result where it lands |
 
-> **Status:** all four skills are written and were checked against a running Cattlepen
-> installation and the runner's own validator. Each `SKILL.md` holds the rules and the steps;
-> details sit in its `references/`. What they say about partners (an agent node's `pair`: an
-> adviser, a reviewer, a guard or a watcher) and the runner's own guard was written on 2026-11-22
-> from unreleased versions of Cattlepen and the runner, brought up to date with the runner on
-> 2026-11-24, and was checked against no running installation.
+> Each skill has a `SKILL.md` entry point and detailed references. For a required exchange
+> between two agents, see [the interview declaration](skills/cattlepen-workflow-authoring/references/dialect.md#a-required-interview)
+> and [the respondent's role](skills/cattlepen-workflow-authoring/references/runtime-contract.md#interview-requires-a-respondent).
+> A workflow using an interview needs a server and runner with interview support.
 
 ## How the four fit together
 

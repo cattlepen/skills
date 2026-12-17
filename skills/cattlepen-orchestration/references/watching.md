@@ -33,8 +33,11 @@ Event types, in the order a run produces them:
 - `run_dispatched` (a runner was offered the run), `run_started` (it accepted);
 - `node_started` (`node_id`, `iteration`, `attempt`), then `node_event` rows while it works: the agent's
   messages (`payload.kind` `say`), its commands (`bash`), the model in use (`binding`), `publish`, and
-  `delta` ("changed N files"). An agent node with partners (an adviser, a reviewer, a guard, a
+  `delta` ("changed N files"). An agent node with partners (an adviser, a respondent, a reviewer, a guard, a
   watcher) adds their rows: each carries `payload.partner`, the partner's mode, and the runner adds
+  `interview_questions` for the executor's batch and `interview_answers` for the respondent's
+  reply. Both carry `partner: interview` and the same round. The note kind identifies the speaker.
+  The other partner events include
   `ask` (the agent's question to its adviser), `advice` (the answer, and any questions it left for a
   person), `verdict` (one per review, and one with the outcome when the review loop ends), `deny` (a
   call a guard denied, which did not run: the tool, the reason, the attempt's deny counts, and `guard`,
@@ -47,7 +50,7 @@ Event types, in the order a run produces them:
   `cache_write`.
   On an agent node that spent any, `usage_by_role` splits the same tokens into shares
   `{role, harness, model, token_usage, cache_read, cache_write}`, one per role, harness and model:
-  `role` is `executor` for the node's own agent, the partner's mode (`advise`, `review`, `guard`,
+  `role` is `executor` for the node's own agent, the partner's mode (`advise`, `interview`, `review`, `guard`,
   `watch`) or `runner_guard` for the runner's own guard, and `model` is left out when the runner cannot
   name it. The shares add up to the totals;
 - `awaiting_answer` (the run parked on a question) and `answer_recorded` (`answer`, `by`);
