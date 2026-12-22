@@ -233,7 +233,7 @@ on a harness other than `claude-code` or `codex`.
 | value | meaning |
 |---|---|
 | `running` | the task already has a pending, active or cancelling run |
-| `container` | the task is an epic and never runs |
+| `container` | legacy non-runnable parent |
 | `cancelled_child` | a child task was cancelled |
 | `children` | children are still open |
 | `project` | the task has no project |
@@ -242,7 +242,6 @@ on a harness other than `claude-code` or `codex`.
 | `workflow_deleting` | the workflow is being deleted |
 | `configuration` | `launch_problem` is set |
 | `project_full` | the project's run cap is reached (self-hosted) |
-| `iteration` | anything else, mainly "not in the active iteration" |
 
 `null` with a `queue_position` means it waits its turn. Not shown by `queue_wait`: queue draining switched
 off for the account, no free seat, every candidate runner at its usage limit.
