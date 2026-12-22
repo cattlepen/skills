@@ -86,9 +86,10 @@ The directory layout:
   on path B ignore it.
 - **After publishing, when the version came from those local documents.** The `--validate-copy` check
   above covers the published version on one condition: nothing was changed on the server after the
-  import except what publishing itself rewrites (pins to `{version, id, sha256}`, minted node ids). Any
-  editor action, save or re-import after it voids that; then use the export route. Say in the report
-  that the source documents were validated before import.
+  import except the layout (`format_workflow`) and what publishing itself rewrites (pins to
+  `{version, id, sha256}`, minted node ids). Any other editor action, save or re-import after it voids
+  that; then use the export route. Say in the report that the source documents were validated before
+  import.
 - **For a version that exists only on the server** (changed in the editor, imported by someone else,
   or a draft), the export route. It works on a draft as well as on a published version (the
   `cattlepen-workflow-repair` skill ships the same `export_to_bundle.py`):

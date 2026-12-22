@@ -7,8 +7,8 @@ singular (`agent`, `deliverable`).
 
 Contents: [scope and names](#scope-and-names) · [path A: a bundle](#path-a-a-bundle) ·
 [path B: editor operations](#path-b-editor-operations) · [validate](#validate) ·
-[publish](#publish) · [change a published workflow](#change-a-published-workflow) ·
-[errors](#errors-and-what-to-do)
+[lay the graph out](#lay-the-graph-out) · [publish](#publish) ·
+[change a published workflow](#change-a-published-workflow) · [errors](#errors-and-what-to-do)
 
 ## Scope and names
 
@@ -34,7 +34,10 @@ Contents: [scope and names](#scope-and-names) · [path A: a bundle](#path-a-a-bu
 Use it for a new workflow. One import creates the workflow and every agent and deliverable as
 drafts, in one step that either happens completely or not at all.
 
-1. Write the source directory (layout in `../examples/README.md`). Copy the closest example.
+1. Write the source directory (layout in `../examples/README.md`). Copy the closest example. Give
+   every node and every rework in `workflow.yml` its own `id`, a fresh UUID each: the saved layout
+   needs it (below). Do not write `REPLACE_WITH_ENTRY_ID` there: the script replaces it with the same
+   UUID everywhere in a document.
 2. Build with the skill's script (Python 3, standard library only):
    `python3 <skill dir>/scripts/build_bundle.py <dir> --prefix <p> --validate-copy <copy> > bundle.json`.
    The script fills every `REPLACE_WITH_ENTRY_ID` with a fresh UUID, writes each agent's
@@ -58,7 +61,8 @@ drafts, in one step that either happens completely or not at all.
    "Import preview is stale; review a refreshed preview before importing": preview again and import
    with the new token. Repeating an import with the same key and the same body returns the first
    result instead of importing twice.
-5. Everything the import created is a draft. Publish with the publication plan (below).
+5. Everything the import created is a draft. Validate it, lay the graph out, then publish with the
+   publication plan (all below).
 
 ## Path B: editor operations
 
@@ -162,10 +166,7 @@ The rules this action follows, each learned from a refusal:
 6. If a reply is lost, `get_workflow_operation{workflow_id, version, operation_id}` says whether the
    action was applied (404 means unknown). Retry only with the identical body and `operation_id`.
    `undo_workflow_operation` undoes one of your actions.
-7. A workflow built through operations has no layout positions. If a person will open it in the web
-   editor, call `format_workflow{workflow_id, version, base_revision, client_id, operation_id}` once
-   on the draft before publishing; it lays the graph out on the server. Never compute a layout
-   yourself.
+7. After your last change validate, lay the graph out, then publish (all below).
 
 ## Validate
 
@@ -174,9 +175,36 @@ The rules this action follows, each learned from a refusal:
 nor selected by a binding reports `pin.unresolved`; add the binding or publish the dependency.
 Validation covers the server's rules only; the runner's rules are in `runner-rules.md`.
 
+## Lay the graph out
+
+A new workflow has no card positions, whichever path built it, and the web editor can show it as one
+pile of cards. A published version cannot be laid out any more. So format the draft once, after your
+last change and before publishing. With a publication plan that means before the plan is created: a
+format is a save, and a save after the plan makes the approval fail.
+
+1. Read `get_workflow_editor_snapshot{workflow_id, version}`. **Format only a draft without
+   positions**: in its `editor_state`, `nodes` has no entry under the `id` of any node or rework, and
+   `groups` is empty. If any card has a position, do not format, also when you added a card: a person
+   may have arranged the graph, and a format moves their cards.
+2. Every node and rework in the snapshot's `declaration` needs an `id`: a card's position is saved
+   under it. Without an `id` the position is saved under the name. Publishing then gives the node an
+   `id`, and the card no longer finds its position. So add missing ids first, in one editor action
+   (path B), and go on from the `revision` it returns.
+3. `format_workflow{workflow_id, version, base_revision: <current revision>, client_id: <a UUID>,
+   operation_id: <a new UUID>}`. Leave out `selection` and `measurements`: the server then lays out
+   the whole graph and estimates the card sizes. It saves positions only; the declaration stays as it
+   was.
+4. Publish from the `receipt.revision` it returns, not from the revision you sent. `receipt: null`
+   means that nothing moved and the revision is still the same.
+
+If the format is refused or the server is busy, do not hold the workflow up: read the snapshot again,
+publish from its `revision` without a layout, and say in your report that the graph was not laid out.
+Never compute positions yourself, neither in a bundle nor in an action.
+
 ## Publish
 
-Choose by the snapshot's `bindings`, before calling anything:
+First lay out a draft without positions (above). Then choose by the snapshot's `bindings`, before
+calling anything:
 
 - **`bindings` is empty and every pinned agent and deliverable is published** (path B with
   published dependencies, or a draft opened with `create_version`):
@@ -231,7 +259,8 @@ request: {path: {id}, body: {workflow_version: <n>}}}`.
 3. A changed prompt or deliverable is a new version of that entry: `create_version` on it,
    `get_authoring`, `save_authoring`, publish it, then point the workflow's pin at the new version.
    In a seeded draft a pin is `{version, id, sha256}`; that whole object is the `before`.
-4. Validate, publish, check the runner rules again.
+4. Validate, lay the graph out only if the draft has no positions (above), publish, check the runner
+   rules again.
 
 ## Errors and what to do
 
@@ -254,5 +283,5 @@ error of a write, read the state first. Measured:
 | `import_workflow` after the library changed | 409 "Import preview is stale ..." | not certified |
 | `save_declaration` with `kind: "workflows"` | argument error: it takes agents and deliverables only | yes |
 
-There is no tool that saves a whole workflow document or a whole layout: workflows change only
-through `apply_workflow_operations` (or an import).
+There is no tool that saves a whole workflow document or a layout of your own: workflows change only
+through `apply_workflow_operations` (or an import), and `format_workflow` saves the server's layout.

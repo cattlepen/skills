@@ -38,8 +38,8 @@ shorten it: use way 2 and say so in the report.
 
 This works for any version on the server. A version built in the same session from local files that were
 validated before import (the `cattlepen-workflow-authoring` skill's `build_bundle.py --validate-copy`) is
-covered by that check only if nothing changed on the server after the import except what publishing
-rewrites (pins and minted node ids).
+covered by that check only if nothing changed on the server after the import except the layout and what
+publishing rewrites (pins and minted node ids).
 
 A clean bundle prints a summary starting `ok:` and exits 0, for example:
 
