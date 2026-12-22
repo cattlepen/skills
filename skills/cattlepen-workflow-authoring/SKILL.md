@@ -41,7 +41,8 @@ that no server tool checks, so a published workflow can still be refused or stop
   step and declare `escalation` there if an owner may need to answer.
 - A run changes only the repository its task names (`repo`). The project's other repositories it may
   read (`readonly_repos`) are reset after every node, so nodes pass state only in deliverables.
-- In editor operations every new node and every new rework carries an `id` that is a fresh UUID.
+- Every new node and every new rework carries an `id` that is a fresh UUID, in a bundle and in editor
+  operations.
 - Publish what the user asked to have working (a workflow that is meant to run is only usable once
   published), and start a run only when the user asked for one. A task without a version pin runs
   the latest published version, so a new version of a workflow that already has a published one
@@ -123,7 +124,8 @@ example "published; to prove it, a task with a brief attached and a runner onlin
    Done when `validate_workflow` returns no `error` (rung 1). The apply reply's own `diagnostics: []`
    does not count.
 
-6. **Publish** in the order `references/mcp-tools.md` gives. A workflow draft's `bindings` select
+6. **Publish** in the order `references/mcp-tools.md` gives. First format a draft without positions, and
+   only such a draft ("Lay the graph out" there). A workflow draft's `bindings` select
    unpublished (draft) versions of its agents and deliverables. With no bindings and every pinned
    dependency published, `publish_version` publishes the workflow. With bindings (an import always
    has them; so does path B with draft dependencies), publish through the publication plan (create,
@@ -134,7 +136,8 @@ example "published; to prove it, a task with a brief attached and a runner onlin
 7. **Check the published version against the runner rules.** Always, by one of these
    (`references/runner-rules.md`, "Checking with `shepherd validate`"):
    - built in this session from local documents that step 4 validated, and nothing changed on the
-     server since the import except what publishing rewrites (pins, minted ids): that check covers it;
+     server since the import except the layout and what publishing rewrites (pins, minted ids): that
+     check covers it;
    - otherwise, with the CLI: `export_workflow`, the reply written whole and unedited to a file with your
      harness's file-writing tool, `python3 scripts/export_to_bundle.py export.json <dir> --workflow-sha
      <declaration_sha from list_versions>` (it refuses a copy that differs from the server's hashes; an
@@ -171,7 +174,9 @@ example "published; to prove it, a task with a brief attached and a runner onlin
       sandbox" in `references/patterns.md`). A `guard` or a `watch` sits only on a node whose executor
       runs on `claude-code` or `codex` (the server refuses one beside `cursor-cli` or `opencode`), and
       a runner on Windows declines a run with a guarded or watched Codex node.
-- [ ] Every new node and rework in an editor action had a UUID `id`.
+- [ ] Every new node and rework, in a bundle or an editor action, had a UUID `id`.
+- [ ] A draft without positions was formatted before publishing, or the report says that it was not;
+      a draft with positions was not formatted.
 - [ ] Every inline script writes every declared output on every path, markdown and html with their
       `.json` file too, and parses with `sh -n`.
 - [ ] The workflow and every pinned dependency are published; `list_versions` says `launchable`.

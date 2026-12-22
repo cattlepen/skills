@@ -71,7 +71,8 @@ reworks: {...}
 ## Nodes
 
 Every node has `type` and may have `label` (display text) and `id` (a UUID). In editor operations a
-new node must bring its own `id`; publishing mints one for a node without it.
+new node must bring its own `id`; publishing mints one for a node without it. Give it one in a bundle
+too (`mcp-tools.md`, "Lay the graph out").
 
 ### `agent`
 
