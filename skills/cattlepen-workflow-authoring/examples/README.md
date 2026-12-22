@@ -38,8 +38,8 @@ shepherd validate /tmp/acme-proposal     # only where the runner CLI is installe
 inline scripts read and write, so the import creates new entries instead of colliding with entries
 already in the library. Always pass one that names your workflow: the example names (`task`,
 `change`, `review`) are generic, and the library is shared by the whole account. Then follow "Path A"
-in `../references/mcp-tools.md`: node ids (the examples carry none), preview, import, lay the graph
-out, and publish through the publication plan.
+in `../references/mcp-tools.md`: preview, import, lay the graph out, and publish through the
+publication plan. The examples carry no node ids: the script writes them into the bundle.
 
 When a workflow uses any `pair` mode, `--prefix` protects the keys of every partner mode.
 For example, a deliverable named `transcript` or an agent named `interview` would be ambiguous.

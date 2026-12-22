@@ -12,6 +12,8 @@ SOURCE_DIR holds:
 
 What it does:
 - replaces every REPLACE_WITH_ENTRY_ID with a fresh UUID (one per document);
+- writes a fresh UUID as the `id` of every node, dynamic group template and rework that has none (an
+  `id` in the source is kept);
 - writes `prompt: {sha256: <hash of prompt.md>}` into each agent document;
 - checks that the workflow pins exactly the agents and deliverables in the directory, at the
   directory's version, with one version per name;
@@ -29,7 +31,8 @@ What it does:
   ready for `shepherd validate DIR`.
 
 Python 3.10 or newer, standard library only. The YAML is read line by line, so documents must use
-block style at the top level and write pins as `<name>: {version: N}`.
+block style at the top level and write pins as `<name>: {version: N}`. A node, a template or a rework is
+a block of `key: value` lines or one `{...}`.
 """
 
 import argparse
@@ -66,6 +69,9 @@ PAIR_WORDS = {
 }
 PAIR_KEY = re.compile(r"(?:^|[{,])\s*[\"']?pair[\"']?\s*:")
 BLOCK_SCALAR = re.compile(r":\s*[|>][-+0-9]*\s*(?:#.*)?$")
+KEY = re.compile(r"([\"']?)([^\s\"'{}\[\],:#&*!|>-][^\s\"'{}\[\],:#]*)\1[ \t]*:(?=\s|$)[ \t]*(?:&\S+[ \t]*)?")
+FLOW_KEY = re.compile(r"(?:\s|#.*\n)*([\"']?)([^\s\"'{}\[\],:#]+)\1\s*:\s*")
+NO_VALUE = re.compile(r"[ \t]*(?:#.*)?$", re.M)
 
 
 class BundleError(Exception):
@@ -96,6 +102,110 @@ def identity(text, where):
 
 def fill_ids(text):
     return text.replace(PLACEHOLDER, str(uuid.uuid4()))
+
+
+def bracketed(text, start):
+    """The offset after the `{...}`, `[...]` or quoted scalar at `start`, and the value offset of each
+    key directly inside it."""
+    keys, depth, quote, before, index = {}, 0, "", "", start
+    while index < len(text):
+        char = text[index]
+        if quote:
+            if (char == "\\" and quote == '"') or (quote == "'" and text.startswith("''", index)):
+                index += 1
+            elif char == quote:
+                quote = ""
+        elif char in "\"'" and before in ("", "{", "[", ",", ":"):
+            quote = char
+        elif char == "#" and text[index - 1].isspace():
+            index = text.find("\n", index)
+            if index < 0:
+                break
+            continue
+        elif char in "{[":
+            depth += 1
+        elif char in "}]":
+            depth -= 1
+        if not quote and depth == 1 and char in "{,":
+            key = FLOW_KEY.match(text, index + 1)
+            if key:
+                keys[key.group(2)] = key.end()
+        if not char.isspace():
+            before = char
+        index += 1
+        if not quote and depth == 0:
+            return index, keys
+    raise BundleError(f"workflow.yml: {text[start:start + 40]!r} is not closed")
+
+
+def block_entries(text, start, stop, where):
+    """(name, offset of its line, offset of its value) for each key of the block mapping in text[start:stop]."""
+    found, indent, offset = [], None, start
+    while offset < stop:
+        end = text.find("\n", offset, stop)
+        end = stop if end < 0 else end
+        line = text[offset:end]
+        content = line.lstrip(" ")
+        depth = len(line) - len(content)
+        if content.strip() and not content.startswith("#") and (indent is None or depth <= indent):
+            indent = depth if indent is None else indent
+            key = KEY.match(text, offset + depth, end)
+            if key and depth == indent:
+                found.append((key.group(2), offset, key.end()))
+                if text[key.end():key.end() + 1] in tuple("{[\"'"):
+                    end = text.find("\n", bracketed(text, key.end())[0], stop)
+                    end = stop if end < 0 else end
+            elif depth < indent or not re.match(r"-(\s|$)", content):
+                raise BundleError(f"workflow.yml: cannot read the line {line.strip()!r} under {where}")
+        offset = end + 1
+    return found
+
+
+def with_node_ids(workflow):
+    """Write an `id` into every node, template and rework that has none; see the module's docstring."""
+    insertions = []
+
+    def visit(where, value, stop):
+        if workflow.startswith("{", value):
+            keys, block = bracketed(workflow, value)[1], False
+        elif NO_VALUE.match(workflow, value):
+            first = workflow.find("\n", value, stop) + 1
+            entries = block_entries(workflow, first, stop, where) if first else []
+            keys, block = {name: offset for name, _, offset in entries}, True
+        else:
+            keys = {}
+        if not keys:
+            raise BundleError(f"workflow.yml: write {where} as a block of `key: value` lines or as one `{{...}}`")
+        if "id" in keys:
+            written = re.compile(r"[\"']?([^\s\"',}#]*)").match(workflow, keys["id"]).group(1)
+            try:
+                uuid.UUID(written)
+            except ValueError:
+                raise BundleError(f"workflow.yml: the `id` of {where} is {written!r}, not a UUID;"
+                                  " leave the line out and this script writes one")
+        elif block:
+            line = entries[0][1]
+            insertions.append((line, re.compile(" *").match(workflow, line).group() + f"id: {uuid.uuid4()}\n"))
+        else:
+            insertions.append((value + 1, f"id: {uuid.uuid4()}, "))
+        if "template" in keys and where.startswith("nodes."):
+            following = [line for _, line, offset in entries if offset > keys["template"]] if block else []
+            visit(where + ".template", keys["template"], min(following, default=stop))
+
+    for section in ("nodes", "reworks"):
+        heading = re.search(r"^" + section + r":[ \t]*(.*?)[ \t]*(?:#.*)?$", workflow, re.M)
+        if not heading or heading.group(1) in ("{}", "null", "~"):
+            continue
+        if heading.group(1):
+            raise BundleError(f"workflow.yml: write `{section}:` as a block with one entry per name")
+        after = re.compile(r"^[^\s#]", re.M).search(workflow, heading.end())
+        stop = after.start() if after else len(workflow)
+        entries = block_entries(workflow, heading.end() + 1, stop, section)
+        for position, (name, _, value) in enumerate(entries):
+            visit(f"{section}.{name}", value, entries[position + 1][1] if position + 1 < len(entries) else stop)
+    for offset, text in sorted(insertions, reverse=True):
+        workflow = workflow[:offset] + text + workflow[offset:]
+    return workflow
 
 
 def with_prompt_hash(declaration, prompt):
@@ -265,7 +375,7 @@ def build(source, prefix, validate_copy):
         deliverables_src = [(mapping[n], v, re.sub(r"(?m)^name:.*$", "name: " + mapping[n], doc))
                             for n, v, doc in deliverables_src]
 
-    workflow = fill_ids(workflow)
+    workflow = fill_ids(with_node_ids(workflow))
     name, workflow_id = identity(workflow, "workflow.yml")
     files = {"workflow.yml": workflow}
     agents, deliverables, bindings = [], [], []

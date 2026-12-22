@@ -1,6 +1,7 @@
 import hashlib
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -73,6 +74,45 @@ nodes:
     next: done
   done:
     type: end
+"""
+
+KEPT_ID = "0b0f8f0e-5a53-4a0a-9d5c-0c9d5f6f7a11"
+STYLES_WORKFLOW = f"""schema_version: 2
+id: REPLACE_WITH_ENTRY_ID
+name: styles
+entry: plan
+nodes:   # every way to write a node
+  # a comment before the first node
+  plan:
+    # a comment before the first key
+    type: inline
+    run:
+      script: |
+        id: not a key of the node
+    produces:
+    - items
+    next: fan
+  fan:
+    type: dynamic_group
+    template:
+      type: agent
+      agent: worker
+    next: route
+  small: {{type: dynamic_group, template: {{type: inline, run: {{script: "a, id: b"}}}}, next: route}}
+  route:
+    type: switch
+    routes: {{id: done, 'it''s': redo}}
+  done: {{type: end}}
+  wide: {{
+    type: end,  # it's a comment
+    label: "}}"
+  }}
+  kept:
+    type: cancel
+    id: {KEPT_ID}
+  kept_flow: {{type: cancel, "id": "{KEPT_ID[:-1]}2"}}
+reworks:
+  redo: {{resume_from: plan, max_reworks: 1, on_exhausted: kept}}
 """
 
 
@@ -189,6 +229,59 @@ class BuildBundleTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertIn(f"cannot rename '{name}'", result.stderr)
                 self.assertFalse(copy.exists())
+
+    def declaration(self, workflow, *extra):
+        self.write("workflow.yml", workflow)
+        result = self.run_builder(*extra)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)["declaration"]
+
+    def without_dependencies(self):
+        for folder in ("agents", "deliverables"):
+            (self.root / folder).rename(self.base / folder)
+
+    def test_writes_an_id_for_every_node_template_and_rework_that_has_none(self):
+        self.without_dependencies()
+        built = self.declaration(STYLES_WORKFLOW)
+        ids = re.findall(r"""^ +id: ([0-9a-f-]{36})$|\{\s*id: ([0-9a-f-]{36}), """, built, re.M)
+        ids = [block or flow for block, flow in ids]
+        # plan, fan, its template, small, its template, route, done, wide, redo, and the kept block id
+        self.assertEqual(len(ids), 10)
+        self.assertEqual(len(set(ids)), 10)
+        self.assertIn(f"    type: cancel\n    id: {KEPT_ID}\n", built)
+        self.assertIn(f'  kept_flow: {{type: cancel, "id": "{KEPT_ID[:-1]}2"}}\n', built)
+        self.assertRegex(built, r"  plan:\n    # a comment before the first key\n    id: \S{36}\n    type: inline\n")
+        self.assertRegex(built, r"    template:\n      id: \S{36}\n      type: agent\n")
+        self.assertRegex(built, r"  small: \{id: \S{36}, type: dynamic_group, template: \{id: \S{36}, type: inline, ")
+        # Nothing else in the document changed.
+        written = [ident for ident in ids if ident != KEPT_ID]
+        restored = built
+        for ident in written:
+            restored = re.sub(r"(?m)^ +id: " + ident + r"\n|id: " + ident + ", ", "", restored)
+        restored = re.sub(r"(?m)^id: .*$", "id: REPLACE_WITH_ENTRY_ID", restored)
+        self.assertEqual(restored, STYLES_WORKFLOW)
+
+    def test_every_build_mints_its_own_ids_and_a_source_with_ids_stays_as_it_is(self):
+        first, second = self.declaration(WORKFLOW), self.declaration(WORKFLOW)
+        found = [set(re.findall(r"id: (\S{36})", text)) for text in (first, second)]
+        self.assertEqual([len(ids) for ids in found], [4, 4])
+        self.assertFalse(found[0] & found[1])
+        self.assertEqual(self.declaration(first), first)
+
+    def test_refuses_an_id_that_is_no_uuid_and_a_node_it_cannot_read(self):
+        for workflow, message in (
+            (WORKFLOW.replace("    type: end\n", "    type: end\n    id: REPLACE_WITH_ENTRY_ID\n"),
+             "the `id` of nodes.done is 'REPLACE_WITH_ENTRY_ID', not a UUID"),
+            (WORKFLOW + "  other: *done\n", "write nodes.other as a block"),
+            (WORKFLOW + "  other: {type: end\n", "is not closed"),
+            (WORKFLOW.replace("nodes:\n", "nodes: {}\n").replace("nodes: {}", "nodes: {a: {type: end}}"),
+             "write `nodes:` as a block"),
+        ):
+            with self.subTest(message=message):
+                self.write("workflow.yml", workflow)
+                result = self.run_builder()
+                self.assertEqual((result.returncode, result.stdout), (1, ""))
+                self.assertIn(message, result.stderr)
 
     def test_refuses_two_versions_of_one_dependency(self):
         self.write("deliverables/report/2.yml", "schema_version: 1\nid: REPLACE_WITH_ENTRY_ID\nname: report\n")

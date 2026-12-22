@@ -41,8 +41,8 @@ that no server tool checks, so a published workflow can still be refused or stop
   step and declare `escalation` there if an owner may need to answer.
 - A run changes only the repository its task names (`repo`). The project's other repositories it may
   read (`readonly_repos`) are reset after every node, so nodes pass state only in deliverables.
-- Every new node and every new rework carries an `id` that is a fresh UUID, in a bundle and in editor
-  operations.
+- Every new node and every new rework in an editor operation carries an `id` that is a fresh UUID. In a
+  bundle `scripts/build_bundle.py` writes the ids.
 - Publish what the user asked to have working (a workflow that is meant to run is only usable once
   published), and start a run only when the user asked for one. A task without a version pin runs
   the latest published version, so a new version of a workflow that already has a published one
@@ -174,7 +174,8 @@ example "published; to prove it, a task with a brief attached and a runner onlin
       sandbox" in `references/patterns.md`). A `guard` or a `watch` sits only on a node whose executor
       runs on `claude-code` or `codex` (the server refuses one beside `cursor-cli` or `opencode`), and
       a runner on Windows declines a run with a guarded or watched Codex node.
-- [ ] Every new node and rework, in a bundle or an editor action, had a UUID `id`.
+- [ ] Every new node and rework had a UUID `id`: from the script in a bundle, from you in an editor
+      action.
 - [ ] A draft without positions was formatted before publishing, or the report says that it was not;
       a draft with positions was not formatted.
 - [ ] Every inline script writes every declared output on every path, markdown and html with their
