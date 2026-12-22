@@ -34,16 +34,15 @@ Contents: [scope and names](#scope-and-names) · [path A: a bundle](#path-a-a-bu
 Use it for a new workflow. One import creates the workflow and every agent and deliverable as
 drafts, in one step that either happens completely or not at all.
 
-1. Write the source directory (layout in `../examples/README.md`). Copy the closest example. Give
-   every node and every rework in `workflow.yml` its own `id`, a fresh UUID each: the saved layout
-   needs it (below). Do not write `REPLACE_WITH_ENTRY_ID` there: the script replaces it with the same
-   UUID everywhere in a document.
+1. Write the source directory (layout in `../examples/README.md`). Copy the closest example.
 2. Build with the skill's script (Python 3, standard library only):
    `python3 <skill dir>/scripts/build_bundle.py <dir> --prefix <p> --validate-copy <copy> > bundle.json`.
-   The script fills every `REPLACE_WITH_ENTRY_ID` with a fresh UUID, writes each agent's
-   `prompt: {sha256: ...}` from its `prompt.md`, adds the bindings the bundle needs, and checks that
-   the pins match the directories. Without a shell, the prompt hash comes from `put_doc{text}`,
-   which returns `{sha256}` (a write).
+   The script fills every `REPLACE_WITH_ENTRY_ID` with a fresh UUID, gives every node, template and
+   rework without an `id` a fresh one, writes each agent's `prompt: {sha256: ...}` from its
+   `prompt.md`, adds the bindings the bundle needs, and checks that the pins match the directories.
+   Without a shell, give every node, template and rework its own `id` yourself, a fresh UUID each (the
+   saved layout needs it, below); the prompt hash comes from `put_doc{text}`, which returns `{sha256}`
+   (a write).
 3. Preview:
 
    ```json
@@ -186,10 +185,10 @@ format is a save, and a save after the plan makes the approval fail.
    positions**: in its `editor_state`, `nodes` has no entry under the `id` of any node or rework, and
    `groups` is empty. If any card has a position, do not format, also when you added a card: a person
    may have arranged the graph, and a format moves their cards.
-2. Every node and rework in the snapshot's `declaration` needs an `id`: a card's position is saved
-   under it. Without an `id` the position is saved under the name. Publishing then gives the node an
-   `id`, and the card no longer finds its position. So add missing ids first, in one editor action
-   (path B), and go on from the `revision` it returns.
+2. Every node and rework in the snapshot's `declaration` needs an `id` (a bundle from the script has
+   them): a card's position is saved under it. Without an `id` the position is saved under the name.
+   Publishing then gives the node an `id`, and the card no longer finds its position. So add missing
+   ids first, in one editor action (path B), and go on from the `revision` it returns.
 3. `format_workflow{workflow_id, version, base_revision: <current revision>, client_id: <a UUID>,
    operation_id: <a new UUID>}`. Leave out `selection` and `measurements`: the server then lays out
    the whole graph and estimates the card sizes. It saves positions only; the declaration stays as it
