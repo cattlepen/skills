@@ -7,7 +7,7 @@ requires. Each run of the task is one attempt to carry it out.
 ## Creating and reading
 
 `create_task{title, project_id, workflow_id, description, repo, readonly_repos, priority,
-parent_id, iteration_id, container, issue}`; only `title` is required by the tool, and
+parent_id, issue}`; only `title` is required by the tool, and
 self-hosted Cattlepen requires a project. The reply is the task, with these launch fields:
 
 | Field | Meaning |
@@ -18,7 +18,7 @@ self-hosted Cattlepen requires a project. The reply is the task, with these laun
 | `runner_key_id`, `runner_name` | The pinned runner key (`null`: any matching runner). |
 | `launch_problem`, `launch_note` | The first reason the task cannot launch as configured; a remark that does not stop it. |
 | `readiness` | `{state, open_children, children}`: the task tree, not inputs. |
-| `queued_at`, `queue_position`, `queue_wait` | Queue state; see `queue-and-iterations.md`. |
+| `queued_at`, `queue_position`, `queue_wait` | Queue state; see `queue-and-groups.md`. |
 | `frozen` | A run is pending, active or cancelling; launch fields are read-only until it ends. |
 | `status` | `pending`, `in_progress`, `done` or `cancelled`. A new task is `pending`. |
 
@@ -132,9 +132,7 @@ partner will run with (`runners-and-keys.md`).
 - A parent starts only after every child is `done`. Until then its `readiness` reads
   `{state: "waiting", open_children: 1, children: 1}`, and queued it shows `queue_wait:
   "children"`. A cancelled child blocks it (`state: "blocked"`, `queue_wait: "cancelled_child"`).
-- `container: true` makes an epic: it never runs and becomes `done` by itself when its last child
-  is done. A container with no workflow still shows `launch_problem: process_not_selected`; that
-  is harmless, since it never launches. Queue it with `subtree: true`.
+- Group task roots using `change_task_workspace`. Archive and restore act on the whole group.
 - `readiness.state` is one of `ready`, `waiting`, `blocked`, `running`, `done`. It says nothing
   about input files: a task whose required input is missing still reads `state: "ready"`.
 - `update_task{task_id, parent_id}` moves a task (a move under itself or a descendant is refused

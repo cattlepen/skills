@@ -14,7 +14,7 @@ Open this in steps 1 to 4. Field names and values below are the ones the server 
   - `launch_problem`: `null`, or why a start would be refused, such as `{"code": "process_not_selected"}` for
     a task with no workflow. It is checked against runner keys whether or not their runner is online, so
     `null` does not mean a runner will take the run.
-  - `parent_id`, `container`, `readiness`, `priority`, `iteration_id`, and the queue fields below.
+  - `parent_id`, `container`, `readiness`, `priority`, `workspace`, and the queue fields below.
   - `frozen`: `true` while a run holds the task; its `repo` and `readonly_repos` cannot change then.
 - **Workflow version**: a published, immutable version of a workflow. `list_versions` gives each one's `id`
   (the UUID `start_run` takes as `workflow_version_id`), `version`, `launchable` and `launch_diagnostics`.
@@ -61,18 +61,15 @@ A run that cannot be placed stays `pending`, and its `pending_reason` says which
 
 ## Task tree
 
-A task may have a parent (`parent_id`, same project). A parent starts only once every child is `done`. A
-container (`container: true`, an epic) never runs: it becomes `done` by itself when it has children and all
-are `done`, and goes back to `pending` when one is reopened.
+A task may have a parent (`parent_id`, same project). A parent starts only once every child is `done`. Group independent roots using `change_task_workspace`.
+A group has no status. Each task carries its own state.
 
 `readiness` is computed on every read: `{state, open_children, children}`. `state` is `ready` (a leaf, or
-every child done), `waiting` (a child is not done; also an epic with no children), `blocked` (a child was
-cancelled), `running` or `done`. `open_children` counts direct children not done. Seen on one tree: an epic
-with three children read `waiting`, `open_children: 3`; a parent with two leaf children read `waiting`,
-`open_children: 2`; the leaves read `ready`.
+every child done), `waiting` (a child is not done), `blocked` (a child was
+cancelled), `running` or `done`. `open_children` counts direct children not done.
 
-`start_run` on a container is refused with 409 `task.container`, and on a task with open children with 409
-`task.not_ready`, listing them under `open_children`.
+A legacy container can still return 409 `task.container`. Create groups of runnable roots for new work.
+Starting a parent with open children returns 409 `task.not_ready` and lists them under `open_children`.
 
 To make the server hold B until A is done, put A under B. A task has one parent, so the tree expresses
 chains and fan-in, not every graph. "Done" means A's run completed: if B needs A's change merged into the
@@ -95,34 +92,23 @@ Both answer 204 with no body; read `list_tasks` afterwards. What was seen on one
 - Queueing a subtree is all or nothing. One child without a workflow made the whole call fail with 409
   `task.queue_subtree_invalid`, "some tasks cannot be queued; no tasks were changed", and a `tasks` list of
   `{task_id, title, problem}`; nothing was queued. After the child got a workflow the same call succeeded.
-- Queueing a container alone (`"subtree": false`) was refused with 409 `task.launch_problem`
-  (`process_not_selected`): a container needs `subtree: true`.
 - Queueing a task that is already queued, with `"body": {"priority": 7}`, changed its priority and
   re-ordered the queue.
 - Dequeue with `subtree: true` cleared `queued_at`, `queue_position` and `queue_wait` on the whole tree.
 
-Order: deepest in the tree first, then higher `priority`, then earlier queue time, then id. Seen on a tree
-of an epic, a parent with leaves A (priority 1) and B (priority 5), and two direct leaves of the epic (docs,
-priority 9; changelog, priority 0):
-
-| task | depth | priority | `queue_position` | `queue_wait` |
-|---|---|---|---|---|
-| B | 2 | 5 | 1 | `null` |
-| A | 2 | 1 | 2 | `null` |
-| docs | 1 | 9 | 3 | `null` |
-| changelog | 1 | 0 | 4 | `null` |
-| parent | 1 | 0 | `null` | `children` |
-| epic | 0 | 0 | `null` | `container` |
+Among ready tasks the order is deepest first, then higher priority, earlier queue time and id.
+A parent waiting for children has no queue position. Count only ready tasks in the queue.
+Submit multiple roots as `task_ids` with `subtree: true`. The server validates the batch
+before starting any branch and reuses completed dependencies unless `rerun: true` is set.
 
 `queue_position` is account-wide and only given to a queued task that could start; any other queued task
 has `null` and a `queue_wait`:
 
 | `queue_wait` | meaning |
 |---|---|
-| `container` | an epic; it never runs |
+| `container` | legacy non-runnable parent |
 | `children` | a child is not done |
 | `cancelled_child` | a child was cancelled; the parent is blocked |
-| `iteration` | the project plans in iterations and the task is not in the active one |
 | `repository` | its repository selection does not resolve (for example no `repo` in a project with several) |
 | `project` | the task has no project |
 | `project_full` | the project is at its run cap |
@@ -131,7 +117,7 @@ has `null` and a `queue_wait`:
 | `running` | a run holds the task |
 | `workflow_deleting` | its workflow is being deleted |
 
-Seen: `container`, `children`, `iteration`, and `null` with a position.
+Seen: `container`, `children`, and `null` with a position.
 
 **The queue starts nothing by itself unless the account's queue execution is on.** That is the
 `exhaust_queue` flag ("Exhaust queue" in the web app's task list), read with
@@ -150,9 +136,8 @@ included. A run that halts takes its task out of the
 queue and back to the backlog, so a retry is a deliberate act: queue the task again. A run a person cancels
 leaves its task queued, so it goes back in line and can start again.
 
-Iterations gate the queue: when a project has an iteration that is not closed, only tasks in its active
-iteration start; the others read `queue_wait: "iteration"`. Planning iterations belongs to the
-`cattlepen-projects` skill.
+To queue multiple roots in the same project, send `subtree: true` and the additional IDs in
+`task_ids`. Default behavior reuses completed results. Each parent waits for its own children.
 
 On a self-hosted installation, queued and automatic work needs explicit membership in the project, even for
 an installation administrator: the queue call answers 403 without it.

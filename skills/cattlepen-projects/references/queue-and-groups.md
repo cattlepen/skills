@@ -1,4 +1,4 @@
-# The queue and iterations
+# The queue and groups
 
 Queueing marks a task for execution. It does not start a run by itself: the server starts queued
 tasks automatically only while the account's exhaust queue is on. Iterations are a project's
@@ -15,8 +15,7 @@ them through the generic tools:
 ```
 
 Both go through `mutate_api_operation` and answer `{"status": 204}`. `subtree: true` takes the
-task and every pending task below it, keeping each one's priority and settings; queue an epic
-this way. The queue body also takes `priority`, which changes this task's priority only.
+task and every pending task below it, keeping each one's priority and settings. The queue body also takes `priority`, which changes this task's priority only.
 
 Refusals:
 
@@ -47,7 +46,7 @@ the first that applies in this order:
 | `queue_wait` | Meaning | What to do |
 | --- | --- | --- |
 | `running` | A run of this task is already pending or active. | Watch it (`cattlepen-orchestration`). |
-| `container` | An epic; it never runs. | Nothing; it closes with its last child. |
+| `container` | Legacy non-runnable parent. | Nothing; it closes with its last child. |
 | `cancelled_child` | A child task was cancelled. | Decide with the user about that child. |
 | `children` | Children are not all `done`. | Wait, or work on the children. |
 | `project` | The task has no project. | Move it into one (`PATCH /tasks/{id}` with `project_id`). |
@@ -56,7 +55,6 @@ the first that applies in this order:
 | `workflow_deleting` | Its workflow is being deleted. | Ask the user; the deletion decides what happens to the workflow's tasks. |
 | `configuration` | `launch_problem` is set. | Fix what it names (see `runners-and-keys.md`). |
 | `project_full` | The project's run cap is reached. | Wait, or raise `max_concurrent_runs`. |
-| `iteration` | The project plans in iterations and the task is not in the active one. | Plan it into the active iteration, or start its iteration. |
 
 `queue_position` is an estimate across the whole account: deepest tasks first (children before
 parents), then higher `priority`, then earlier queue time. Measured: two children at depth 1 with
@@ -82,28 +80,12 @@ the account's runner seats allow, and keep doing so as seats free up. Only an ac
 `manage_projects` permission) may change it. Turning it on starts runs: ask the user first, and
 tell them how many (`queued_ready`).
 
-## Iterations
+## Groups and archive
 
-| Tool | Effect |
-| --- | --- |
-| `list_iterations{project_id, include_closed}` | The project's iterations in order: `name`, `starts_on`, `ends_on`, `status` (`planned`, `active`, `closed`), `tasks_total`, `tasks_done`. |
-| `create_iteration{project_id, name, starts_on, ends_on}` | A planned iteration. Omitted name: "Iteration N". Omitted dates: from the day after the last iteration ends (or today), 14 days long. |
-| `update_iteration{iteration_id, name, starts_on, ends_on}` | Rename or re-date; a closed iteration cannot change. |
-| `start_iteration{iteration_id}` | Makes it the active one. Refused while another is active: 409 `iteration.active_exists`, naming it. |
-| `close_iteration{iteration_id, carry_to, start_next}` | Closes the active iteration; tasks not done move to `carry_to` (an iteration id, `"new"` or `"backlog"`). Returns `{closed, target, moved}`. A closed iteration cannot reopen. |
-| `delete_iteration{iteration_id}` | Planned iterations only; their tasks return to the backlog. Ask first. |
-
-A task joins an iteration through `create_task{iteration_id}` or `update_task{task_id,
-iteration_id}` (the whole subtree moves); `update_task{task_id, clear_iteration: true}` returns it
-to the backlog.
-
-How iterations gate the queue, measured on one queued, ready task:
-
-1. The project had a planned iteration and the task was in the backlog: `queue_wait: "iteration"`.
-2. Planned into that iteration, still planned: `queue_wait: "iteration"`.
-3. After `start_iteration`: `queue_position: 1`, `queue_wait: null`.
-
-So as soon as a project has any iteration that is not closed, backlog tasks and tasks in planned
-iterations do not start from the queue; a project whose iterations are all closed queues as if it
-had none. `start_iteration` makes the active iteration's queued tasks startable, and with the
-exhaust queue on the server creates their runs at once.
+Call `change_task_workspace` with `action: "group"`, a root `task_id`, additional roots in
+`task_ids` and a `name`. All roots must belong to the same project. Read the resulting
+`workspace.group_id` and `workspace.group_name` on the tasks. Use `rename` with a new name,
+`remove` for one root or `ungroup` for all roots. Use `archive` or `restore` on an idle
+structure to keep all tasks and run history. The queue operation takes additional
+`task_ids` with `subtree: true` and validates all before enqueueing any. Completed dependencies
+are reused unless `rerun: true` is explicitly requested on an idle structure.

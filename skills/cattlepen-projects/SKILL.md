@@ -1,6 +1,6 @@
 ---
 name: cattlepen-projects
-description: Set up a Cattlepen project so that its tasks can start, and check that honestly - the account a call lands in, the project's repository list, how a runner finds each repository (clone URL or local binding), tasks with repo and readonly_repos, parent and child tasks, input files, iterations, runner keys and project members. Use when creating or changing a project, its repositories or its tasks, attaching task inputs, planning iterations, connecting or configuring a runner for a project, or when a task will not start and no run exists yet because of its setup (no repo, missing inputs, no runner, a queue_wait). Not for writing or changing workflows (cattlepen-workflow-authoring), fixing a workflow that will not publish or a run that was declined or halted (cattlepen-workflow-repair), or queueing, starting and watching runs of several tasks (cattlepen-orchestration).
+description: Set up a Cattlepen project so that its tasks can start, and check that honestly - the account a call lands in, the project's repository list, how a runner finds each repository (clone URL or local binding), tasks with repo and readonly_repos, parent and child tasks, input files, task groups, runner keys and project members. Use when creating or changing a project, its repositories or its tasks, attaching task inputs, grouping tasks, connecting or configuring a runner for a project, or when a task will not start and no run exists yet because of its setup (no repo, missing inputs, no runner, a queue_wait). Not for writing or changing workflows (cattlepen-workflow-authoring), fixing a workflow that will not publish or a run that was declined or halted (cattlepen-workflow-repair), or queueing, starting and watching runs of several tasks (cattlepen-orchestration).
 ---
 
 # Cattlepen projects
@@ -89,7 +89,7 @@ unchecked; no server reply confirms it.
 `create_task{title, description, project_id, workflow_id, repo, readonly_repos}`. The title and
 description go into every agent node's prompt, so write them as the work order. Pin a published
 workflow version, or a runner key, with `mutate_api_operation` on `PATCH /tasks/{id}`. Build a
-tree with `parent_id` (same project) and `container: true` for an epic that never runs. Open
+tree with `parent_id` (same project). Open
 `references/tasks.md` for the defaults table, pins and the task tree.
 
 Done when: `list_tasks{project_id}` shows each task with `repo` set (or a project of exactly one
@@ -109,8 +109,7 @@ Done when: `get_task_readiness` returns `ready: true` and `diagnostics: []`.
 
 Queue: `mutate_api_operation{operation:"POST /tasks/{id}/queue", request:{path:{id}, body:{subtree:
 false}}}`; dequeue: `"POST /tasks/{id}/dequeue"` with `request.query.subtree`. A queued task starts
-by itself only while the account's exhaust queue is on, and in a project with an open iteration
-only tasks of the active one can start. `references/queue-and-iterations.md` has the details;
+by itself only while the account's exhaust queue is on. `references/queue-and-groups.md` has the details;
 driving a queue of many tasks to results belongs to `cattlepen-orchestration`.
 
 Done when: every queued task shows a `queue_position`, or a `queue_wait` you can explain to the user.
