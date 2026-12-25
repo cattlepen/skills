@@ -32,9 +32,9 @@ Event types, in the order a run produces them:
 
 - `run_dispatched` (a runner was offered the run), `run_started` (it accepted);
 - `node_started` (`node_id`, `iteration`, `attempt`), then `node_event` rows while it works: the agent's
-  messages (`payload.kind` `say`), its commands (`bash`), the model in use (`binding`), `publish`, and
+  messages (`payload.payload.kind` `say`), its commands (`bash`), the model in use (`binding`), `publish`, and
   `delta` ("changed N files"). An agent node with partners (an adviser, a respondent, a reviewer, a guard, a
-  watcher) adds their rows: each carries `payload.partner`, the partner's mode, and the runner adds
+  watcher) adds their rows: each carries `payload.payload.partner`, the partner's mode, and the runner adds
   `interview_questions` for the executor's batch and `interview_answers` for the respondent's
   reply. Both carry `partner: interview` and the same round. The note kind identifies the speaker.
   The other partner events include

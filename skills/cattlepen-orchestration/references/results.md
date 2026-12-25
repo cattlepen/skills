@@ -58,7 +58,7 @@ version=<version>)`, with the version from `get_run`. It shows whether a script 
 pull request, or whether the run ends at deliverables someone applies by hand. That decides what to check:
 
 - **A pull request or a pushed branch.** Find it in the run: a deliverable may carry its URL or branch
-  name, and a script node's `node_event` rows (`payload.kind` `run`) carry the script's output. Read its state with your own tools, for example GitHub's `gh pr view <url> --json
+  name, and a script node's `node_event` rows (`payload.payload.kind` `run`) carry the script's output. Read its state with your own tools, for example GitHub's `gh pr view <url> --json
   state,mergedAt,baseRefName` or `git fetch` followed by `git log origin/<base branch>`. Delivered means
   merged into the intended base branch. An open pull request is waiting on review: report it as waiting on
   the person; merging into a default branch is their call unless they said otherwise.

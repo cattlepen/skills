@@ -22,7 +22,7 @@ for good were not seen.
   notes reached 86,996 characters at the default of 200 events, more than a client accepts as one tool
   result.
   Event types seen: `run_dispatched`, `run_started`, `node_started` (with `iteration`, from `"0"`, and
-  `attempt`, from 0), `node_event` (narration: `payload.kind` such as `run`, `bash`, `say`, `agent`,
+  `attempt`, from 0), `node_event` (narration: `payload.payload.kind` such as `run`, `bash`, `say`, `agent`,
   `publish`, `delta`, and `retry`), `node_completed` (with the produced `deliverables[]{name, value}`),
   `branch_routed` (a switch's `value` and the node it went `to`), `rework_triggered` (with the `rework`
   name), `awaiting_answer`, `answer_recorded`, `run_halted`, `run_completed`. From source also
@@ -50,7 +50,7 @@ each of its tool calls before it runs, a watcher that leaves it notes while it w
 as nodes or waits of their own; what they did is in the node's events (read from the runner's source,
 not seen on a run):
 
-- Every `node_event` from a partner's own session carries `payload.partner`, the partner's mode, beside
+- Every `node_event` from a partner's own session carries `payload.payload.partner`, the partner's mode, beside
   its `kind`.
 - `interview_questions` and `interview_answers` correspond to a batch and its reply.
   Both carry `partner: interview` and the one-based `round`. The interviewer is the executor.
@@ -74,12 +74,12 @@ not seen on a run):
   read the last `verdict` note.
 - `kind: "deny"` follows each call a guard denied, and each call Claude Code blocked because the
   guard's hook gave no answer: the message is the tool with its command or path, then the reason;
-  `payload.partner` is `guard`, `payload.guard` is `workflow` for the workflow's guard and `runner` for
+  `payload.payload.partner` is `guard`, `payload.payload.guard` is `workflow` for the workflow's guard and `runner` for
   the runner's own guard (below; while it is on, also for a call blocked before any guard decided),
   `tool` and `reason` repeat the message's two parts, and `in_a_row` and `denied` count the attempt's
   denies so far. An allowed call publishes nothing, and neither does a read
   the runner allowed by its own rule without asking the guard. Each decision that started a guard also
-  adds the notes of its own session (`session`, `say` and the like) with `payload.partner: "guard"`.
+  adds the notes of its own session (`session`, `say` and the like) with `payload.payload.partner: "guard"`.
 - A denied call did not run. The executor was told to carry on without it and say in its result what it
   left out, or else to stop: with a question when the node declares `escalation`, otherwise ending with
   the status word `blocked`, which is not routable. The node can complete either way, so read the `deny`
@@ -98,13 +98,13 @@ not seen on a run):
   never succeed (a missing CLI, `claude.not_found` or `codex.not_found`, or credentials the runner
   cannot obtain) fails it at once. A guarded attempt whose private temporary directory the runner cannot
   use fails `guard.tmpdir_refused` and is retried.
-- `kind: "note"` (`payload.partner: "watch"`) is a note the watcher left: the message is the note, and
+- `kind: "note"` (`payload.payload.partner: "watch"`) is a note the watcher left: the message is the note, and
   `delivery` is `hook` when the runner sent it in its answer to the hook of one of the executor's tool
   calls during the work (the runner publishes the note once that answer is written; on Codex, a
   start-up file of the account's shell that prints to standard output can still lose it after that),
   or `resume` when the runner handed it over after the work, in one extra turn of the executor's session.
   A wake that left no note publishes nothing; each wake adds the notes of its own session with
-  `payload.partner: "watch"`. A `resume` note means the executor ran once more after its work had
+  `payload.payload.partner: "watch"`. A `resume` note means the executor ran once more after its work had
   reached its status line, and that turn's result is the one the node reports. The watcher cannot
   stop anything: read a note as what it told the executor, and the executor's later messages for what
   it did with it.
@@ -122,7 +122,7 @@ not seen on a run):
 **The runner's own guard.** A runner's operator can turn on a guard of the runner's own, which judges
 every agent node of every run on that runner, whatever the workflow declares, and before the workflow's
 guard when the node has one. A node whose workflow declares no partner can then show `deny` notes with
-`payload.guard: "runner"`, a `runner_guard` share in `usage_by_role`, and fail `guard.breaker` or
+`payload.payload.guard: "runner"`, a `runner_guard` share in `usage_by_role`, and fail `guard.breaker` or
 `guard.unwitnessed` naming the runner's guard. Its policy is the operator's: a deny of the runner's
 guard is changed on the runner, not in the workflow. The same runner declines a run with an agent node
 on a harness its guard cannot sit on (`launch-and-dispatch.md`, section 7, step 6), and halts a run it
@@ -258,7 +258,7 @@ was deciding is decided again when the executor makes it after the resume.
 
 An agent node gets 3 attempts by default, 20 s apart and doubling (at most 300 s). Each new attempt is told
 "Your previous attempt was refused: <code>: <message>". A retry shows as a `node_event` with
-`payload.kind: "retry"` and then a `node_started` with the next `attempt`. Seen: a node agent said it had
+`payload.payload.kind: "retry"` and then a `node_started` with the next `attempt`. Seen: a node agent said it had
 written its output but had not; the event read `{"kind": "retry", "code": "carrier.missing_output",
 "message": "attempt 1 in 20 s · carrier.missing_output", "max_attempts": 3}`, the runner's log line was
 "node summarize#0 attempt 0 failed with carrier.missing_output: declared output '<name>' has no
@@ -284,7 +284,7 @@ inline node gets one attempt.
 | `interview.late_batch` | a continuation for missing status, a watcher resume or a permission follow-up to either wrote a batch, or the runner could not tell whether it did | check the named file error first, then ask in an ordinary interview turn or a review revision with budget left |
 | `interview.answers_invalid` | the reply is malformed, exceeds 64 KiB or mismatches IDs | let the runner supply the response format and ask for concise answers with a basis |
 | `interview.transcript_oversize` | the generated record exceeds 10 MiB | reduce batch sizes or split the work |
-| `agent.session_failed`, `claude.no_envelope`, `codex.failed` | the harness session failed or crashed | look at the node's `node_event` narration; often the harness on the runner. A partner fails with these too ("the advise partner's session failed (<subtype>) before it replied" for an adviser): its notes carry `payload.partner`, and the failure's detail names its session as `partner_session_id` |
+| `agent.session_failed`, `claude.no_envelope`, `codex.failed` | the harness session failed or crashed | look at the node's `node_event` narration; often the harness on the runner. A partner fails with these too ("the advise partner's session failed (<subtype>) before it replied" for an adviser): its notes carry `payload.payload.partner`, and the failure's detail names its session as `partner_session_id` |
 | `agent.unexpected_escalation` | "the agent wrote questions.json but node '<node>' declares no escalation block; add `escalation:` to let it ask" | if the message says the runner could not tell whether the agent wrote the file, check file access first. Otherwise allow escalation or ask the agent to finish without owner input |
 | `agent.malformed_escalation` | the owner question file is invalid or could not be read | check the named file error before changing the prompt. Confirm that the file contains a nonempty list of valid questions |
 | `command.not_found` | "executable not found: '<argv0>'" | an inline command missing on the runner |
