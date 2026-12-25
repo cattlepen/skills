@@ -172,7 +172,8 @@ automatic readmission; resume by hand after the limit resets (below).
 
 | kind | what happened | what to do |
 |---|---|---|
-| `lease_expired` | the runner stopped reporting for longer than its lease (900 s by default): it crashed, lost its connection or was stopped | bring the runner back, then resume |
+| `runner`, reason `<code>: <message>` that names no failed node (from Shepherd 9.0.0 on) | the run started, but its repositories or profiles could not be prepared, so it halted before its first node; `failed_node` is that first node, which never ran | correct what the reason names (`codes.md`, section 5), then resume, at the node the reason names if it names one: the run prepares its repositories again. For `workspace.interrupted` (the runner's process ended meanwhile; reported as soon as the runner is back) just resume. A corrected base branch, or a binding added or changed, needs a new run: a resumed run keeps those it started with |
+| `lease_expired` | the runner stopped reporting for longer than its lease (900 s by default): it crashed, lost its connection or was stopped. A run whose process was killed inside a node stays `active` until the lease ends, even when the runner is back sooner | bring the runner back, then resume |
 | `undelivered` | the run was offered several times (three by default) and no runner confirmed the start ("no runner confirmed the start after <n> attempts") | check the runner (`list_runners`); start a new run |
 | `no_project`, `project_missing`, `no_repo` | the task lost its project or repository selection before dispatch | fix the task (`launch-and-dispatch.md`, 5.3); start a new run |
 | `input_snapshot_missing`, `resume.execution-unpinned` | the run predates the current snapshot rules | start a new run |
@@ -180,8 +181,8 @@ automatic readmission; resume by hand after the limit resets (below).
 ### Resuming a halted run
 
 `mutate_api_operation{operation: "POST /runs/{id}/resume", request: {path: {id: <run id>}, body:
-{resume_from: <node id or null>}}}` creates a new run on the same runner, continuing from the halted run's
-worktree; the halted run stays halted. Only a `halted` run can be resumed ("run <id> is <status>, and only
+{resume_from: <node id or null>}}}` creates a new run on the same runner, continuing the halted run; the
+halted run stays halted. Only a `halted` run can be resumed ("run <id> is <status>, and only
 a halted run can be resumed"), the runner that holds it must be connected and support readmission, and a
 halt the server made (the table above, where no runner holds the run) cannot be resumed ("run <id> names no
 runner, so there is no worktree to resume from"). After a plan-directed halt name the node to restart from.

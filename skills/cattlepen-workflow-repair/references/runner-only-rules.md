@@ -59,8 +59,8 @@ needs; check those against the repository and the runner.
 `shepherd validate` checks the workflow alone. A runner operator can also run
 `shepherd preflight <bundle-dir> --project <name> --repo <name> ...` on the runner machine: it applies the
 checks a dispatch applies against that runner's configuration and checkouts (repository bindings, profiles,
-Git LFS, submodules, harnesses) and prints the problems a decline would list. Its options are in
-`shepherd preflight --help`. This page did not exercise it.
+Git LFS, submodules, harnesses) and prints the problems that would stop a run before its first node. Its
+options are in `shepherd preflight --help`. This page did not exercise it.
 
 ## Way 2: check by hand
 
@@ -117,11 +117,14 @@ field, template and rework span at publication. See `codes.md` for the server di
 
 ### Checks that depend on the runner machine
 
-These are applied when a run is offered, against the runner and the repositories, so `shepherd validate`
-cannot see them (`shepherd preflight` can, on that machine). Test them by reading the project, the task
-and the repository:
+These are applied when a run starts, against the runner and the repositories, so `shepherd validate`
+cannot see them (`shepherd preflight` can, on that machine). A run that fails one is declined. From Shepherd
+9.0.0 on, the `profile.*` and `workspace.*` rows are checked after the run has started and halt it before
+its first node instead, with the code at the head of the reason; only a repository whose address cannot work,
+such as one with no URL and no binding, is still declined (`codes.md`, section 5). Test them by reading the
+project, the task and the repository:
 
-| decline code | the run needs |
+| code | the run needs |
 |---|---|
 | `profile.unbound` | every `run: {profile: <name>}` defined in `.shepherd/profiles.yml` of the working repository at its base branch |
 | `profile.command-missing` | the commands those profiles name installed on the runner |
@@ -140,4 +143,5 @@ the field required in a new deliverable version and bumping the pin; the export 
 version then printed `ok: 3 plan node(s)`.
 
 A run that reaches `active` with a `run_started` event in `get_run_events` is the final proof that the
-runner accepted the workflow. Start one only when the user asks for it.
+runner accepted the workflow, and its first `node_started` event that the repositories and profiles passed
+too. Start one only when the user asks for it.
