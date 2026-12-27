@@ -28,18 +28,20 @@ The server now checks these constraints when resolving a new bundle.
 | No YAML anchors, aliases or `<<` merge keys in any document | `parse.anchor-unsupported`, `parse.merge-key-unsupported` | write every value out |
 | No key twice in one mapping, no `=` key, and no key YAML reads as a non-string (an unquoted `on`, `yes`, `1`) in an agent or deliverable document | `parse.duplicate-key`, `parse.value-key-unsupported`, `parse.non-string-key` | quote such keys, write each key once |
 
-When a run starts, the runner also refuses it for:
+When a run starts, the runner also refuses it for the causes below. From Shepherd 9.0.0 on, those
+marked (halt) no longer get the run deleted: it starts, halts before its first node with the same
+code at the head of its reason, and can be resumed once the cause is fixed.
 
-- an inline `run: {profile: <name>}` that the repository's `.shepherd/profiles.yml` does not define at
-  the run's start commit (`profile.unbound`), or whose command that commit cannot start
+- (halt) an inline `run: {profile: <name>}` that the repository's `.shepherd/profiles.yml` does not
+  define at the run's start commit (`profile.unbound`), or whose command that commit cannot start
   (`profile.command-missing`). A workflow meant for repositories you do not control uses `script`;
 - a task input file that does not match its deliverable (`input.invalid`);
 - a selected read-only repository with neither a `url` in the project nor a binding in the runner's
   configuration (`workspace.unbound`);
-- a repository it cannot clone: `workspace.unbound` at once when the clone cannot succeed (no such
-  repository, or this machine has no access to it), `workspace.fetch` for any other failure, such as
-  the network, retried a few times and then permanent;
-- a repository using Git LFS on a runner without `git-lfs` (`workspace.lfs-unavailable`), or a
+- (halt) a repository it cannot clone: `workspace.unbound` at once when the clone cannot succeed (no
+  such repository, or this machine has no access to it), `workspace.fetch` for any other failure, such
+  as the network, after a few retries;
+- (halt) a repository using Git LFS on a runner without `git-lfs` (`workspace.lfs-unavailable`), or a
   submodule with a relative url while the runner's clone has no `origin` remote
   (`workspace.submodule-relative-url`);
 - a node with a `guard` or a `watch` partner whose executor the run puts on a harness other than

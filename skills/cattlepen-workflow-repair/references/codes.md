@@ -279,7 +279,7 @@ may name a partner's, and no field says which node or mode it belongs to. Compar
 
 | kind | `outcome.reason` | meaning |
 |---|---|---|
-| `runner` | the runner's text, for example `plan-directed halt` (M) | the runner stopped the run: a `cancel` node was reached (that is what "plan-directed halt" means, with `failed_node` the cancel node), or a node failed |
+| `runner` | the runner's text, for example `plan-directed halt` (M) | the runner stopped the run: a `cancel` node was reached (that is what "plan-directed halt" means, with `failed_node` the cancel node), a node failed, or, from Shepherd 9.0.0 on, a repository or profile could not be prepared (`<code>: <message>`, section 5, with `failed_node` the first node) |
 | `limit` | the runner's text | a provider usage limit; `limit_wait` says which and when it resets. The server starts a new run by itself (below) |
 | `lease_expired` | none | the runner stopped reporting (crashed, lost its connection) for longer than the lease |
 | `undelivered` | `no runner confirmed the start after <n> attempts` | the run was offered several times (three by default) and never accepted |
@@ -322,16 +322,23 @@ A permanent decline deletes the run; a transient one sends it back to `pending` 
 again at once. The reason text is not readable through the tools once the run is deleted; it appears in the
 runner's log as `shepherd: run <id> declined — <code>: <message>`.
 
+From Shepherd 9.0.0 on, a run starts before its repositories are prepared. A code marked **halt** below then
+stands at the head of a halt's reason, `<code>: <message>`, before the run enters a node: the run stays and
+can be resumed (`run-time.md`, section 8). **Halt only** codes never decline a run.
+
 | code | kind | message (template) or meaning |
 |---|---|---|
 | `bundle.invalid` | permanent | the workflow does not compile: `<stage>: <n> diagnostic(s): <code> [<document> <where>] <message>; ...` (at most five, then `; and <n> more`) |
-| `script.syntax` | permanent | `<where>: the script does not parse: <error>` |
-| `profile.unbound` | permanent | `<n> profile(s) the plan names are not defined at the run's start commit: ...` |
-| `profile.command-missing` | permanent | a profile's command or script is not on the runner's PATH or does not exist |
-| `workspace.unbound` | permanent | for example `the server lists no URL for project '<p>' repo '<r>', and this runner has no binding for it: add [projects.<p>.repos.<r>] to the runner config to bind a checkout of your own` |
-| `workspace.fetch` | transient | cloning or fetching a repository failed for a reason that may pass, such as the network; a clone that cannot succeed (no such repository, no access) is `workspace.unbound` instead, naming the URL and the binding to add |
-| `workspace.lfs-unavailable` | permanent | the repository uses Git LFS and git-lfs is missing or unconfigured on the runner |
-| `workspace.submodule-relative-url` | permanent | a relative submodule URL and no `origin` remote |
+| `script.syntax` | permanent; for the shell text of a profile, from 9.0.0 on: halt | `<where>: the script does not parse: <error>` |
+| `profile.unbound` | permanent; from 9.0.0 on: halt | `<n> profile(s) the plan names are not defined at the run's start commit: ...` |
+| `profile.command-missing` | permanent; from 9.0.0 on: halt | a profile's command or script is not on the runner's PATH or does not exist |
+| `workspace.unbound` | permanent; from 9.0.0 on: halt, except for an address that cannot work | an address that cannot work, for example `the server lists no URL for project '<p>' repo '<r>', and this runner has no binding for it: add [projects.<p>.repos.<r>] to the runner config to bind a checkout of your own`; or a repository or base branch that does not exist or that this machine may not read |
+| `workspace.fetch` | transient; from 9.0.0 on: halt, after the runner's own retries | cloning or fetching a repository failed for a reason that may pass, such as the network; a clone that cannot succeed (no such repository, no access) is `workspace.unbound` instead, naming the URL and the binding to add |
+| `workspace.lfs-unavailable` | permanent; from 9.0.0 on: halt | the repository uses Git LFS and git-lfs is missing or unconfigured on the runner |
+| `workspace.submodule-relative-url` | permanent; from 9.0.0 on: halt | a relative submodule URL and no `origin` remote |
+| `workspace.invalid` | halt only, from 9.0.0 on | anything else git or the runner's disk reports, such as a full disk or a lock file that stays |
+| `workspace.interrupted` | halt only, from 9.0.0 on | `the process that prepared the run's repositories ended; resume the run to prepare again`; no repository is at fault |
+| `workspace.branch-moved` | halt only, from 9.0.0 on | a resumed run whose working copy was removed, and whose branch in the runner's clone has moved since or is in use there; the message says what to put back and the node to resume at |
 | `input.invalid` | permanent | `$input '<name>' does not match its schema: <n> error(s): ...` or `missing $input payload for '<name>': ...` |
 | `exec-profile.invalid` | permanent | `execution profile must identify agent node '<name>' (<id>) exactly once`; for a partner, `execution profile entry for agent node '<name>' (<id>) gives no runtime for its declared '<mode>' partner` |
 | `dispatch.unresolvable` | permanent | `<node> cannot be dispatched: <cause>`, for example `harness '<h>' requires a [<section>] runner configuration`, or for a partner `the '<mode>' partner runs on harness '<h>'; a partner runs on: claude-code, codex` |
@@ -340,11 +347,13 @@ runner's log as `shepherd: run <id> declined — <code>: <message>`.
 | `capacity.busy` | transient | `All <n> executor processes are still occupied; retry this run.` |
 | `resume.busy`, `accept.timeout` | transient | |
 | `accept.retries-exhausted` | permanent | `declined transiently <n> times in a row by this runner; the latest refusal was <code>: <message>` (after three transient declines; M in a server log) |
-| `runner.internal` | permanent | `the runner failed to execute this run (<type>): <error>` |
+| `runner.internal` | permanent; while the repositories are prepared, from 9.0.0 on: halt | `the runner failed to execute this run (<type>): <error>`; in a halt `<type>: <error>` |
 | `resume.*` | permanent | readmissions only, for example `resume.plan-halted` `the run halted itself; pick a node to restart from` |
 
 With several permanent problems the message is `<code>: <message>; <code>: <message>`, cut at 2000
-characters; the first code is the decline's code.
+characters; the first code is the decline's code. A halt for several repositories reads
+`<code>: <n> of <m> repositories could not be prepared: <repository>: <message>; <repository>: <code>: <message>`,
+then `; and <k> more`.
 
 The two partner declines should not happen: the server sends a runtime for every declared partner, and
 it refuses a partner off `claude-code` and `codex` when the version is published, when a task is
@@ -445,8 +454,9 @@ them as a block), and a new workflow version that pins it.
 | `agent.runtime_unsupported` | `<harness> requires an explicit model and supports neither effort nor extra_args`, for a `cursor-cli` or `opencode` node that names no model, or names an effort or extra arguments; also a run that a runner with its own guard took up again after the guard was turned on, when its next node is on a harness that guard cannot sit on: `this runner guards every agent node, and its guard ...`, the sentence of the decline (section 5); the node fails at once, before any agent starts. A node on such a harness that was in the middle of an attempt replays its recorded turns and fails with the same code and sentence at its first executor turn that runs live, with no executor started (an adviser's or a reviewer's step that comes first still runs, and a review loop that ends with no live executor turn completes the node) |
 | `node.internal_error` | an unexpected error inside the runner |
 
-Outside this pattern: `plan-directed halt` (a `cancel` node was reached, M) and
-`switch '<node>': value '<v>' of '<field>' has no route and no default`.
+Outside this pattern: `plan-directed halt` (a `cancel` node was reached, M),
+`switch '<node>': value '<v>' of '<field>' has no route and no default`, and the halts before the first node
+(`<code>: <message>`, "Declines" above).
 
 **A partner's failures.** An adviser, respondent or reviewer runs as a session of its own harness and fails with
 that harness's codes (`claude.*`, `codex.*`), under the rule an executor's session follows: what parks an

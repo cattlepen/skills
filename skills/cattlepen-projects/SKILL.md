@@ -26,7 +26,8 @@ and are not one.
    resolved each time a run is dispatched. Pass `[]` for none, or the names you want.
 5. Every repository a run uses, read-only ones included, needs a URL the runner machine can clone
    or a binding in that runner's configuration. No server call checks this; the runner checks it
-   when it accepts the run, and a refused run is deleted.
+   when the run starts. A run it refuses is deleted; from Shepherd 9.0.0 on, a run whose
+   repository cannot be cloned halts instead.
 6. Read each signal for what it covers, and only that:
    - `launch_problem` (on a task) compares the workflow with runner key settings, offline keys
      included; `null` does not mean a runner is online.

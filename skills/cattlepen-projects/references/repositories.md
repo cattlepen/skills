@@ -2,7 +2,7 @@
 
 A project's repository list is the menu its tasks choose from. The server stores names, URLs and
 base branches and checks nothing about them beyond the name rules; whether a repository can
-actually be checked out is decided by the runner, on its own machine, when it accepts a run.
+actually be checked out is decided by the runner, on its own machine, when a run starts.
 
 ## The project's list
 
@@ -68,8 +68,8 @@ old name; update the runners' configuration in the same change.
 
 ## How a runner finds a repository
 
-When a runner accepts a run, it resolves the task's repository and each read-only one, one at a
-time, the task's first. For each it takes the first of these that applies:
+When a run starts, the runner resolves the task's repository and each read-only one. For each it
+takes the first of these that applies:
 
 1. **A binding** in its own configuration file:
 
@@ -80,8 +80,8 @@ time, the task's first. For each it takes the first of these that applies:
    ```
 
    Both keys are required. `source` is the top level of a Git checkout on that machine; write an
-   absolute path (the setup wizard resolves `~` and relative paths when it asks). It is used as it
-   is, never cloned or replaced, even when the entry has a URL. A Git URL as `source` is
+   absolute path (the setup wizard resolves `~` and relative paths when it asks). It is used even
+   when the entry has a URL, and is never cloned or replaced. A Git URL as `source` is
    refused (`workspace.unbound`): a binding is always a local path. The table names are the
    project's name and the entry's name, exactly as `get_project` shows them; under any other name
    the binding never applies.
@@ -92,23 +92,28 @@ time, the task's first. For each it takes the first of these that applies:
 
 The run starts from the binding's `base_branch`; for rungs 2 and 3, from the entry's
 `base_branch`; else from the remote's default branch. A read-only repository is read at that
-same branch's commit, recorded once per run.
+same branch's commit, recorded once per run. From Shepherd 9.0.0 on, commits that are only in a
+bound checkout, and not on the remote its branch follows, are not in the run: push them first.
 
-What the runner refuses, and what the user sees:
+What stops a run, and what the user sees. A runner before Shepherd 9.0.0 prepares the repositories
+before it accepts the run, so each of these problems declines it. From 9.0.0 on the run starts
+first, and most of them halt it before its first node:
 
-| Situation | Decline code | Kind |
-| --- | --- | --- |
-| No binding and no URL | `workspace.unbound` (the reason names `[projects.<project>.repos.<name>]`) | permanent |
-| Clone refused: not found, access denied, no credentials, host key | `workspace.unbound` | permanent |
-| Clone failed for a network reason (DNS, timeout, TLS, HTTP 5xx) | `workspace.fetch` | transient; after 3 in a row the runner sends `accept.retries-exhausted`, permanent |
-| Binding `source` is not a directory, or is a URL | `workspace.unbound` | permanent |
-| The repository uses Git LFS and git-lfs is not usable there | `workspace.lfs-unavailable` | permanent |
-| A submodule has a relative URL and the checkout has no `origin` | `workspace.submodule-relative-url` | permanent |
+| Situation | Code | Before 9.0.0 | From 9.0.0 on |
+| --- | --- | --- | --- |
+| No binding and no URL | `workspace.unbound` (the reason names `[projects.<project>.repos.<name>]`) | permanent decline | permanent decline |
+| Binding `source` is not a directory, or is a URL | `workspace.unbound` | permanent decline | permanent decline |
+| Clone refused: not found, access denied, no credentials, host key | `workspace.unbound` | permanent decline | halt |
+| Clone failed for a network reason (DNS, timeout, TLS, HTTP 5xx) | `workspace.fetch` | transient decline; after 3 in a row the runner sends `accept.retries-exhausted`, permanent | halt, after the runner's own retries |
+| The repository uses Git LFS and git-lfs is not usable there | `workspace.lfs-unavailable` | permanent decline | halt |
+| A submodule has a relative URL and the checkout has no `origin` | `workspace.submodule-relative-url` | permanent decline | halt |
 
 A permanent decline removes the run: `get_run` then answers 404, and the reason is not readable
 through the MCP tools (the web app shows it in a notification). That is why steps 3 and 8 of the
-skill check reachability before a run exists. For a run that was already declined, switch to
-`cattlepen-workflow-repair`.
+skill check reachability before a run exists. A halted run stays, with the code at the head of its
+`outcome.reason`: correct the cause, then resume it. A corrected base branch, or a binding added or
+changed, needs a new run, because a resumed run keeps those it started with. For a run that was
+already declined or halted, switch to `cattlepen-workflow-repair`.
 
 ### What the operator does on the runner machine
 
@@ -131,7 +136,7 @@ operator who wants runs to use a checkout they already have.
 ### Read-only repositories inside a run
 
 Each repository the run reads gets one checkout per run, beside the working tree (`../ro/<name>`
-from the tree), at the commit recorded when the run was accepted. After every step the runner
+from the tree), at the one commit recorded for the run. After every step the runner
 puts it back at that commit and discards what the step changed there (ignored files stay); the
 step does not fail, its events carry a `repositories` note. Agent prompts name each read-only
 checkout and its path, and `$SHEPHERD_IN/_shepherd/run.json` lists them under

@@ -9,8 +9,8 @@ projects and orchestration skills; this file covers only what proving one workfl
 A run works in one repository of a project and can read the project's other repositories. Read the
 list with `get_project{project_id}` (`repos[]`, each `{name, url, base_branch}`). If the user has no
 project yet: `create_project{name, repos: [{name, url, base_branch}]}`. A repository entry without a
-`url` must be bound in the runner's own configuration; one with a `url` the runner cannot clone makes
-the run fail to start (below).
+`url` must be bound in the runner's own configuration; one with a `url` the runner cannot clone stops
+the run before its first node (below).
 
 ## 2. The task
 
@@ -119,9 +119,10 @@ Answering waits, retrying, resuming and cancelling across several runs are cover
 - **`get_run` answers 404 "run ... not found" after the run was dispatched.** The runner refused it
   at start and the server deleted it, events included. No MCP tool can read the reason. The usual
   causes: a runner-only rule (`runner-rules.md`; run `shepherd validate` on the published documents),
-  a repository the runner cannot clone or has no binding for (refused after a few retries), an inline
-  profile the repository lacks. Tell the user the reason is visible in the web app and in the
-  runner's log, and check the causes you can.
+  or a repository with no `url` and no binding. Tell the user the reason is visible in the web app and
+  in the runner's log, and check the causes you can. A repository the runner cannot clone, or an inline
+  profile the repository lacks, is a cause only before Shepherd 9.0.0: from then on the run halts
+  before its first node, and its `reason` names the problem.
 - **`halted` with `reason` "plan-directed halt"**: the run reached a `cancel` node, which is how the
   graph says "stop". Check which route led there; it may be correct behaviour.
 - **`halted` at a node**: the reason names the node and a code. An inline node that did not write a

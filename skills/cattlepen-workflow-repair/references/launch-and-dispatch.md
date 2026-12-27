@@ -163,8 +163,14 @@ Proof: `list_runs{task_id}` lists a run for the task.
 ## 7. The run was declined, or it vanished (`404`)
 
 What you see: `start_run` returned an `id`; later `get_run` and `get_run_events` answer `404` "run with id
-<id> not found", and `list_runs{task_id}` no longer lists the run. Measured: a run whose repository URL
-could not be cloned was declined `workspace.fetch` three times, then removed.
+<id> not found", and `list_runs{task_id}` no longer lists the run. Measured on a runner before Shepherd
+9.0.0: a run whose repository URL could not be cloned was declined `workspace.fetch` three times, then
+removed.
+
+From Shepherd 9.0.0 on, a run starts before its repositories are prepared. A repository or profile that
+fails then halts the run before its first node: the run stays, `get_run` shows the reason, and it can be
+resumed once the cause is corrected, while a corrected base branch needs a new run (`run-time.md`,
+section 8).
 
 Why: when a runner refuses a run permanently, the server deletes the run together with its events and
 waits, and puts the task back to `pending`, out of the queue. The reason goes only to the web app's live
@@ -173,12 +179,14 @@ declined**, so do not report "the run started" or guess a reason; say it was dec
 diagnose.
 
 Before a run vanishes you may catch transient declines: while it is still `pending`, `get_run_events` (small pages, `limit: 20`) shows
-`run_declined` events (read from source). `workspace.fetch`, `bundle.download`, `capacity.busy`,
-`resume.busy` and `accept.timeout` are transient: the server offers the run again at once. After three in a
-row the runner declines it permanently with `accept.retries-exhausted` "declined transiently <n> times in a
-row by this runner; the latest refusal was <code>: <message>".
+`run_declined` events (read from source). `workspace.fetch` (before 9.0.0), `bundle.download`,
+`capacity.busy`, `resume.busy` and `accept.timeout` are transient: the server offers the run again at once.
+After three in a row the runner declines it permanently with `accept.retries-exhausted` "declined
+transiently <n> times in a row by this runner; the latest refusal was <code>: <message>".
 
-Diagnose by elimination, cheapest first:
+Diagnose by elimination, cheapest first. On a runner from 9.0.0 on, only one thing in steps 2 to 4 still
+declines a run: an address that cannot work (no URL and no binding, a URL of a form the runner does not
+clone, a binding that is a URL or not a directory).
 
 1. **The workflow.** Export the version the run used (the task's `resolved_version`, unless a newer
    version was published since the start) and run the runner's validator (`runner-only-rules.md`). A
@@ -214,5 +222,5 @@ If you or the user can reach the runner machine, its log has one line per refusa
 
 Fix the cause found (a new workflow version, a project or runner change). Proof without starting a run:
 `shepherd validate` prints `ok:` on the export, and each repository, profile and input check above holds
-(`shepherd preflight` clean where you can run it). The final proof is a run that reaches `active` with
-`run_started` in its events; start one only when the user asks.
+(`shepherd preflight` clean where you can run it). The final proof is a run with `node_started` in its
+events; start one only when the user asks.

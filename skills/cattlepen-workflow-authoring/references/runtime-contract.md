@@ -13,7 +13,7 @@ prompt or its environment, never from a guess.
   agent attempt is rolled back to the tree the node started with (ignored files such as build output
   are kept). On a rework the tree is not reset: the previous pass's edits are still there.
 - **Read-only repositories.** The task's `readonly_repos` are checked out once per run beside the
-  working tree, each at a commit recorded when the run was accepted (the runner binding's base branch,
+  working tree, each at one commit recorded for the run (the runner binding's base branch,
   else the project entry's, else the remote's default). After every attempt of every node, the runner
   puts each one back to that commit; a change there is discarded with a warning note and never fails
   the node. State passes between nodes only in deliverables. An agent's prompt names each read-only
@@ -21,7 +21,10 @@ prompt or its environment, never from a guess.
   task.
 - **After the run** the working trees are removed once the run reaches `end` or `cancel`, and the run's
   directory is deleted soon after a completed run. A halted or cancelled run's directory is kept for
-  a retention period. Anything a person must keep (a diff, a report) has to be a deliverable.
+  a retention period. From Shepherd 9.0.0 on its working trees go earlier: a cancelled run's usually
+  as soon as its process has ended, those of a run that halted without reaching `cancel` by default
+  three days after it stopped, at the earliest. A halted run can still be resumed then, without the
+  files Git ignores. Anything a person must keep (a diff, a report) has to be a deliverable.
 
 ## Inputs: `in/`
 
@@ -776,8 +779,8 @@ alone in a deliverable: its final message is not one.
 - The end of stdout (600 characters) becomes the node's note in the run; the end of stderr is kept
   with it.
 - A profile the working tree does not define fails the node (`profile.missing`, `profile.unknown`,
-  `profile.malformed`); a profile that times out fails it as `node.exhausted`. The runner also refuses
-  a run at start when a profile is missing at the start commit (`runner-rules.md`).
+  `profile.malformed`); a profile that times out fails it as `node.exhausted`. A profile missing at the
+  start commit stops the run before its first node (`runner-rules.md`).
 
 How to write a script that the runner accepts and that routes:
 
